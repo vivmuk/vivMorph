@@ -1,34 +1,59 @@
+// vivMorph standalone server (Railway / any Node host).
+//
+// Serves the static app and mounts every Netlify function under the same
+// /.netlify/functions/<name> path, by calling the function's own handler. One
+// implementation per endpoint means Railway and Netlify can never drift apart
+// (previously this file re-implemented a subset and was missing image-styles,
+// upscale and background-remove, so those features broke here).
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const PORT = process.env.PORT || 3000;
-const API_KEY = process.env.VENICE_AI_API_KEY || process.env.VENICE_API_KEY;
+const ROOT = __dirname;
 const MAX_BODY_SIZE = 50 * 1024 * 1024; // 50MB max request body
 
+const FUNCTION_NAMES = [
+  'image-generate', 'image-edit', 'image-multi-edit', 'chat-completions',
+  'list-models', 'image-styles', 'upscale', 'background-remove',
+];
+const HANDLERS = {};
+for (const name of FUNCTION_NAMES) {
+  try { HANDLERS[name] = require(path.join(ROOT, 'netlify', 'functions', name + '.js')).handler; }
+  catch (e) { console.warn('[vivMorph] could not load function', name, e.message); }
+}
+
 const MIME_TYPES = {
-  '.html': 'text/html',
-  '.js': 'application/javascript',
-  '.css': 'text/css',
-  '.json': 'application/json',
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.gif': 'image/gif',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.webp': 'image/webp',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+// Only these top-level entries are ever served as static files. Everything else
+// (server.js, package.json, node_modules, .env, netlify/, docs/) stays private.
+const PUBLIC_FILES = new Set(['index.html', 'styles.css', 'sw.js', 'manifest.json', 'demo.html']);
+const PUBLIC_DIRS = new Set(['assets']);
+
+const SECURITY_HEADERS = {
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
 
 function cors(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-}
-
-function jsonResponse(res, status, data) {
-  cors(res);
-  res.writeHead(status, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(data));
 }
 
 function readBody(req) {
@@ -45,267 +70,101 @@ function readBody(req) {
   });
 }
 
-async function handleListModels(req, res) {
-  if (!API_KEY) return jsonResponse(res, 500, { error: 'API key not configured.' });
-
-  // Mirror the Netlify function: allowlist the ?type= param, default inpaint.
-  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  const type = url.searchParams.get('type');
-  const allowed = ['image', 'inpaint', 'text'];
-  const modelType = allowed.includes(type) ? type : 'inpaint';
-
-  try {
-    const response = await fetch(`https://api.venice.ai/api/v1/models?type=${modelType}`, {
-      method: 'GET',
-      headers: { 'Authorization': `Bearer ${API_KEY}` }
-    });
-    const data = await response.json();
-    // Same filter as the Netlify function: only rows of the requested type, online.
-    if (response.ok && Array.isArray(data.data)) {
-      const filtered = data.data.filter(m => m && m.id && (!m.type || m.type === modelType) && !(m.model_spec && m.model_spec.offline));
-      if (filtered.length) data.data = filtered;
-    }
+async function runFunction(name, req, res, url) {
+  const handler = HANDLERS[name];
+  if (!handler) {
     cors(res);
-    res.writeHead(response.status, {
-      'Content-Type': 'application/json',
-      'Cache-Control': 'public, max-age=300'
-    });
-    res.end(JSON.stringify(data));
-  } catch (error) {
-    jsonResponse(res, 500, { error: 'Failed to fetch models', message: error.message });
+    res.writeHead(404, { 'Content-Type': 'application/json' });
+    return res.end(JSON.stringify({ error: 'Unknown function' }));
   }
-}
-
-async function fetchWithRetry(url, options, maxRetries = 2) {
-  let response, lastError;
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    try {
-      response = await fetch(url, options);
-      if (response.ok || (response.status < 500 && response.status !== 429)) return response;
-      lastError = `Venice API returned ${response.status}`;
-      if (attempt < maxRetries) await new Promise(r => setTimeout(r, (attempt + 1) * 1500));
-    } catch (err) {
-      lastError = err.message;
-      response = null;
-      if (attempt < maxRetries) await new Promise(r => setTimeout(r, (attempt + 1) * 1500));
-    }
-  }
-  return response; // return last response even if error, caller will handle
-}
-
-async function handleVeniceResponse(response, res) {
-  if (!response) {
-    return jsonResponse(res, 502, { error: 'Venice API unreachable after retries' });
-  }
-  if (!response.ok) {
-    let errorMsg = `Venice API returned ${response.status}`;
-    try {
-      const text = await response.text();
-      try {
-        const data = JSON.parse(text);
-        errorMsg = data.message || data.error || data.detail || (data.errors ? JSON.stringify(data.errors) : null) || errorMsg;
-      } catch {
-        if (text && text.length < 500) errorMsg = text;
-      }
-    } catch {}
-    return jsonResponse(res, response.status, { error: errorMsg });
-  }
-  const contentType = response.headers.get('content-type');
-  if (contentType && contentType.includes('application/json')) {
-    const data = await response.json();
-    jsonResponse(res, 200, data);
-  } else {
-    const imageBuffer = await response.arrayBuffer();
-    const base64Image = Buffer.from(imageBuffer).toString('base64');
-    jsonResponse(res, 200, { image: base64Image });
-  }
-}
-
-async function handleImageGenerate(req, res) {
-  if (!API_KEY) return jsonResponse(res, 500, { error: 'API key not configured.' });
-
   try {
-    const body = JSON.parse(await readBody(req));
-
-    if (typeof body.prompt !== 'string' || !body.prompt.trim()) {
-      return jsonResponse(res, 400, { error: 'A prompt is required.' });
-    }
-    if (body.prompt.length > 40000) {
-      return jsonResponse(res, 400, { error: 'Prompt is too long.' });
-    }
-
-    const venicePayload = { prompt: body.prompt };
-    if (body.model) venicePayload.model = body.model;
-    if (body.aspect_ratio) venicePayload.aspect_ratio = body.aspect_ratio;
-    if (body.resolution) venicePayload.resolution = body.resolution;
-    if (body.quality) venicePayload.quality = body.quality;
-    if (body.negative_prompt) venicePayload.negative_prompt = body.negative_prompt;
-    if (body.format) venicePayload.format = body.format;
-
-    const response = await fetchWithRetry('https://api.venice.ai/api/v1/image/generate', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(venicePayload)
-    });
-
-    await handleVeniceResponse(response, res);
-  } catch (error) {
-    jsonResponse(res, 500, { error: 'Internal server error', message: error.message });
-  }
-}
-
-async function handleImageEdit(req, res) {
-  if (!API_KEY) return jsonResponse(res, 500, { error: 'API key not configured.' });
-
-  try {
-    const body = JSON.parse(await readBody(req));
-
-    const venicePayload = {
-      prompt: body.prompt,
-      image: body.image,
+    const body = req.method === 'POST' ? await readBody(req) : null;
+    const event = {
+      httpMethod: req.method,
+      path: url.pathname,
+      headers: req.headers,
+      queryStringParameters: Object.fromEntries(url.searchParams),
+      body,
+      isBase64Encoded: false,
     };
-    // /image/edit expects "model" (only /image/multi-edit uses "modelId"). Sending the
-    // wrong key silently falls back to a default model — see netlify/functions/image-edit.js.
-    if (body.modelId || body.model) venicePayload.model = body.model || body.modelId;
-    if (body.aspect_ratio) venicePayload.aspect_ratio = body.aspect_ratio;
-    // Quality tiers are supported by the newer edit models (e.g. GPT Image).
-    if (body.quality) venicePayload.quality = body.quality;
-    // No mask: /image/edit has no mask parameter; masks are composited client-side.
-
-    const response = await fetchWithRetry('https://api.venice.ai/api/v1/image/edit', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(venicePayload)
-    });
-
-    await handleVeniceResponse(response, res);
+    const result = (await handler(event, {})) || {};
+    const headers = { ...(result.headers || {}) };
+    if (!Object.keys(headers).some(h => h.toLowerCase() === 'content-type')) headers['Content-Type'] = 'application/json';
+    res.writeHead(result.statusCode || 200, headers);
+    res.end(result.isBase64Encoded ? Buffer.from(result.body || '', 'base64') : (result.body || ''));
   } catch (error) {
-    jsonResponse(res, 500, { error: 'Internal server error', message: error.message });
+    cors(res);
+    res.writeHead(500, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ error: 'Internal server error', message: error.message }));
   }
 }
 
-async function handleImageMultiEdit(req, res) {
-  if (!API_KEY) return jsonResponse(res, 500, { error: 'API key not configured.' });
-
-  try {
-    const body = JSON.parse(await readBody(req));
-
-    const venicePayload = {
-      prompt: body.prompt,
-      images: body.images,
-    };
-    if (body.modelId) venicePayload.modelId = body.modelId;
-    if (body.quality) venicePayload.quality = body.quality;
-
-    const response = await fetchWithRetry('https://api.venice.ai/api/v1/image/multi-edit', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(venicePayload)
-    });
-
-    await handleVeniceResponse(response, res);
-  } catch (error) {
-    jsonResponse(res, 500, { error: 'Internal server error', message: error.message });
-  }
-}
-
-async function handleChatCompletions(req, res) {
-  if (!API_KEY) return jsonResponse(res, 500, { error: 'API key not configured.' });
-
-  try {
-    const body = await readBody(req);
-    const response = await fetch('https://api.venice.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: body
-    });
-    const data = await response.json();
-    jsonResponse(res, response.status, data);
-  } catch (error) {
-    jsonResponse(res, 500, { error: 'Internal server error', message: error.message });
-  }
-}
-
-function serveStatic(req, res) {
-  let filePath = req.url === '/' ? '/index.html' : req.url;
-  // Strip query strings
-  filePath = filePath.split('?')[0];
-
-  const fullPath = path.join(__dirname, filePath);
-
-  // Security: prevent directory traversal
-  if (!fullPath.startsWith(__dirname)) {
-    res.writeHead(403);
-    res.end('Forbidden');
-    return;
-  }
-
-  const ext = path.extname(fullPath).toLowerCase();
-  const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
+function sendFile(res, fullPath, status = 200) {
   fs.readFile(fullPath, (err, data) => {
     if (err) {
-      // SPA fallback: serve index.html for unknown routes
-      fs.readFile(path.join(__dirname, 'index.html'), (err2, indexData) => {
-        if (err2) {
-          res.writeHead(404);
-          res.end('Not found');
-          return;
-        }
-        res.writeHead(200, { 'Content-Type': 'text/html' });
-        res.end(indexData);
-      });
-      return;
+      res.writeHead(404, SECURITY_HEADERS);
+      return res.end('Not found');
     }
-    res.writeHead(200, { 'Content-Type': contentType });
+    const ext = path.extname(fullPath).toLowerCase();
+    const base = path.basename(fullPath);
+    // The shell and the worker must revalidate so a deploy reaches phones quickly;
+    // icons and images can be cached for a day.
+    const cache = (ext === '.html' || base === 'sw.js' || base === 'manifest.json' || base === 'styles.css')
+      ? 'no-cache'
+      : 'public, max-age=86400';
+    res.writeHead(status, {
+      ...SECURITY_HEADERS,
+      'Content-Type': MIME_TYPES[ext] || 'application/octet-stream',
+      'Cache-Control': cache,
+    });
     res.end(data);
   });
 }
 
-const server = http.createServer(async (req, res) => {
-  // CORS preflight
+function serveStatic(req, res, url) {
+  let rel;
+  try { rel = decodeURIComponent(url.pathname); } catch { rel = '/'; }
+  rel = rel.replace(/^\/+/, '');
+  if (!rel) rel = 'index.html';
+
+  const parts = rel.split('/');
+  const isPublic = (parts.length === 1 && PUBLIC_FILES.has(parts[0])) ||
+                   (parts.length > 1 && PUBLIC_DIRS.has(parts[0]) && !parts.some(p => p.startsWith('.') || p === '..'));
+  const fullPath = path.join(ROOT, rel);
+
+  if (isPublic && fullPath.startsWith(ROOT + path.sep) && fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+    return sendFile(res, fullPath);
+  }
+  // Unknown asset-looking paths get a real 404 so the service worker never caches
+  // the HTML shell under an image URL; everything else is an SPA route.
+  if (path.extname(rel) && path.extname(rel) !== '.html') {
+    res.writeHead(404, SECURITY_HEADERS);
+    return res.end('Not found');
+  }
+  return sendFile(res, path.join(ROOT, 'index.html'));
+}
+
+const server = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') {
     cors(res);
-    res.writeHead(200);
-    res.end();
-    return;
+    res.writeHead(204);
+    return res.end();
   }
-
-  // API routes (compatible with Netlify function paths)
-  if (req.url.startsWith('/.netlify/functions/list-models') && req.method === 'GET') {
-    return handleListModels(req, res);
+  const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
+  const m = url.pathname.match(/^\/\.netlify\/functions\/([a-z-]+)\/?$/);
+  if (m) return runFunction(m[1], req, res, url);
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.writeHead(405, SECURITY_HEADERS);
+    return res.end('Method not allowed');
   }
-  if (req.url === '/.netlify/functions/image-generate' && req.method === 'POST') {
-    return handleImageGenerate(req, res);
-  }
-  if (req.url === '/.netlify/functions/image-edit' && req.method === 'POST') {
-    return handleImageEdit(req, res);
-  }
-  if (req.url === '/.netlify/functions/image-multi-edit' && req.method === 'POST') {
-    return handleImageMultiEdit(req, res);
-  }
-  if (req.url === '/.netlify/functions/chat-completions' && req.method === 'POST') {
-    return handleChatCompletions(req, res);
-  }
-
-  // Static files
-  serveStatic(req, res);
+  return serveStatic(req, res, url);
 });
 
-// Allow long-running requests (image generation can take 30+ seconds)
-server.timeout = 120000; // 2 minutes
+// Slow, high-fidelity models (GPT Image in particular) regularly need 1-3 minutes,
+// and the proxy retries transient Venice errors on top of that. Give each request
+// up to 6 minutes before the socket is dropped.
+server.requestTimeout = 6 * 60 * 1000;
+server.timeout = 6 * 60 * 1000;
 server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 

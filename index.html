@@ -2,20 +2,22 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
-    <title>vivMorph - AI Image Editor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <title>vivMorph — AI Image Studio</title>
+    <meta name="description" content="Create, combine and mask-edit images on your phone, powered by Venice AI.">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0b0d10">
+    <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="vivMorph">
+    <meta name="format-detection" content="telephone=no">
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
-    <!-- Display font loads without blocking first paint; body text uses the system stack -->
+    <!-- Display font for headings only; loads without blocking first paint -->
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&display=swap"></noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
     <!-- Critical CSS inlined: first paint needs zero network round-trips.
          Mirrors the head of src/styles.css so the splash renders before /styles.css lands. -->
     <style>
@@ -28,17 +30,16 @@
       .splash-mark{position:relative;width:76px;height:76px;animation:vm-pop .45s cubic-bezier(.2,.9,.3,1.2) both}
       .splash-word{font:800 18px/1 var(--f-sans);letter-spacing:-.02em;color:#f2f0ec;animation:vm-fade .4s .1s ease both}
       .splash-word span{color:#f0a04b}
+      .hidden{display:none}
       @keyframes vm-morph{0%{border-radius:50%;transform:scale(1) rotate(0deg)}50%{border-radius:38% 62% 55% 45% / 52% 40% 60% 48%}100%{border-radius:22%;transform:scale(.86) rotate(45deg)}}
       @keyframes vm-pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
       @keyframes vm-fade{from{opacity:0}to{opacity:1}}
     </style>
     <!-- Precompiled Tailwind + app styles (src/styles.css → npm run build:css) -->
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/styles.css?v=6">
 </head>
 <body class="font-sans select-none" style="height: 100vh; height: 100dvh;">
-    <!-- SPLASH — cold start only. Renders from inline markup, so it paints before any
-         network request. pointer-events:none means it can never block a tap: anything
-         the user does falls straight through to the app and dismisses it. -->
+    <!-- SPLASH — cold start only. pointer-events:none means it can never block a tap. -->
     <div id="splash" aria-hidden="true">
         <div class="splash-stage">
             <div class="splash-blob"></div>
@@ -46,299 +47,321 @@
         </div>
         <div class="splash-word">viv<span>Morph</span></div>
     </div>
+
+    <!-- Shared SVG icons -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs>
+            <symbol id="i-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+            <symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></symbol>
+            <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+            <symbol id="i-redo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></symbol>
+            <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/></symbol>
+            <symbol id="i-cut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9"/><path d="M14.5 14.5 20 20"/><path d="M8.1 8.1 12 12"/></symbol>
+            <symbol id="i-bolt" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+            <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+            <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+            <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+            <symbol id="i-star" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61z"/></symbol>
+        </defs>
+    </svg>
+
     <div id="app" class="w-full flex flex-col" style="height: 100vh; height: 100dvh;">
         <!-- TOP BAR -->
-        <header class="app-header shrink-0 px-4 py-2.5 flex items-center justify-between" style="padding-top: max(0.625rem, env(safe-area-inset-top));">
-            <div class="flex items-center gap-3">
+        <header class="app-header shrink-0 px-4 py-2 flex items-center justify-between gap-3" style="padding-top: max(0.5rem, env(safe-area-inset-top)); padding-left: max(1rem, env(safe-area-inset-left)); padding-right: max(1rem, env(safe-area-inset-right));">
+            <div class="flex items-center gap-2.5 min-w-0">
                 <img src="/assets/logo.svg" width="32" height="32" alt="" class="rounded-xl" style="width:32px;height:32px;display:block;">
-                <div>
-                    <h1 class="text-sm font-bold tracking-tight leading-none">
+                <div class="min-w-0">
+                    <h1 class="text-[15px] font-bold tracking-tight leading-none">
                         <span>viv</span><span style="background: linear-gradient(135deg, #e8722f, #2ec4a6); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;">Morph</span>
                     </h1>
-                    <p class="text-[9px] font-mono mt-0.5" style="color: var(--c-label);">AI Image Studio</p>
+                    <p class="text-[10px] font-mono mt-0.5 truncate" style="color: var(--c-label);" id="statusText" aria-live="polite">AI Image Studio</p>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
-                <div class="pulse-dot hidden" id="statusDot"></div>
-                <span class="text-[10px] font-mono hidden truncate max-w-[42vw]" style="color: var(--c-dim);" id="statusText" aria-live="polite"></span>
-                <div class="relative">
-                    <button id="settingsMenuBtn" class="icon-btn" title="Settings" aria-label="Settings">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                    </button>
-                    <div id="settingsMenu" class="hidden absolute right-0 mt-2 z-[95] w-44 rounded-xl overflow-hidden card">
-                        <button id="menuHistoryBtn" class="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left text-[12px] font-medium hover:bg-[var(--c-surface2)]">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-                            <span>History</span>
-                            <span id="menuHistoryCount" class="ml-auto chip-mono">0</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
+            <button id="historyBtn" class="icon-btn shrink-0" title="History" aria-label="History">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+                <span class="badge" id="historyCount" data-n="0">0</span>
+            </button>
         </header>
 
-        <!-- TAB BAR -->
-        <nav class="tab-bar flex lg:justify-center">
+        <!-- TAB BAR (bottom on phones, top on desktop) -->
+        <nav class="tab-bar flex lg:justify-center" aria-label="Sections">
             <button class="tab-btn active" data-tab="create" id="tabCreate">
+                <i class="tab-dot"></i>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
                 <span>CREATE</span>
             </button>
             <button class="tab-btn" data-tab="combine" id="tabCombine">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 12h8M12 8v8"/></svg>
+                <i class="tab-dot"></i>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg>
                 <span>COMBINE</span>
             </button>
             <button class="tab-btn" data-tab="edit" id="tabEdit">
+                <i class="tab-dot"></i>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/></svg>
                 <span>EDIT</span>
             </button>
             <button class="tab-btn" data-tab="about" id="tabAbout">
+                <i class="tab-dot"></i>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                <span>ABOUT</span>
+                <span>GUIDE</span>
             </button>
         </nav>
 
         <!-- MAIN CONTENT -->
-        <main class="flex-1 overflow-y-auto pb-24 lg:pb-8" style="-webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;">
-            <!-- CREATE TAB -->
-            <div id="tab-create" class="tab-content active p-4 max-w-3xl mx-auto w-full">
-                <div class="mb-4">
-                    <div class="flex items-center justify-between mb-2">
+        <main id="main" class="app-main flex-1 overflow-y-auto" style="-webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;">
+            <!-- ==================== CREATE ==================== -->
+            <section id="tab-create" class="tab-content active p-4 max-w-2xl mx-auto w-full">
+                <header class="tab-hero"><h2>Imagine <em>anything</em></h2><p>Describe it, pick a model, and watch it appear.</p></header>
+                <div class="field">
+                    <div class="field-head">
                         <h3 class="section-label">Prompt</h3>
-                        <button id="createOptimizeBtn" class="optimize-btn">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9.19 8.63L2 9.24l5.46 4.73L5.82 21L12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61z"/></svg>
-                            <span>Optimize</span>
-                        </button>
+                        <button id="createOptimizeBtn" class="optimize-btn"><svg width="11" height="11"><use href="#i-star"/></svg><span>Optimize</span></button>
                     </div>
-                    <textarea id="createPrompt" placeholder="Describe the image you want to generate..." class="prompt-area w-full h-24 p-3"></textarea>
-                    <div class="flex justify-between text-[10px] mt-1" style="color: var(--c-label);">
-                        <span id="createCharCount">0 / 7,500</span>
+                    <div class="prompt-wrap">
+                        <textarea id="createPrompt" placeholder="Describe the image you want — subject, setting, light, style…" class="prompt-area" rows="3" enterkeyhint="done"></textarea>
+                        <div class="prompt-foot"><span id="createCharCount">0 / 7,500</span><button class="prompt-clear" data-clear="createPrompt">Clear</button></div>
                     </div>
                 </div>
 
-                <div class="mb-4">
-                    <h3 class="section-label mb-2">Aspect Ratio</h3>
-                    <div class="flex flex-wrap gap-1.5" id="createAspectChips"></div>
-                </div>
-
-                <div class="mb-4">
+                <div class="field">
                     <h3 class="section-label mb-2">Model</h3>
-                    <button id="createModelPill" class="card w-full flex items-center justify-between px-4 py-3 text-left">
-                        <div>
-                            <div id="createModelName" class="font-semibold text-sm">Grok Imagine 2.0</div>
-                            <div id="createModelPrice" class="text-[10px] font-mono" style="color: var(--c-dim);">$0.07</div>
-                        </div>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color: var(--c-label);"><path d="M6 9l6 6 6-6"/></svg>
+                    <button id="createModelPill" class="card model-pill">
+                        <div class="flex items-center gap-3 min-w-0"><div class="mp-icon" id="createModelIcon" aria-hidden="true">·</div><div class="min-w-0">
+                            <div id="createModelName" class="mp-name truncate">Grok Imagine 2.0</div>
+                            <div class="mp-meta"><span id="createModelPrice">$0.07</span><span id="createModelSpeed"></span></div>
+                        </div></div>
+                        <svg width="16" height="16" style="color: var(--c-label);" class="shrink-0"><use href="#i-chev"/></svg>
                     </button>
                 </div>
 
-                <div class="mb-4 hidden" id="createResSection">
-                    <h3 class="section-label mb-2">Resolution</h3>
-                    <div class="flex flex-wrap gap-1.5" id="createResChips"></div>
+                <div class="field">
+                    <h3 class="section-label mb-2">Aspect ratio</h3>
+                    <div class="chip-row" id="createAspectChips"></div>
                 </div>
 
-                <div class="mb-4">
+                <div class="field hidden" id="createResSection">
+                    <h3 class="section-label mb-2">Resolution</h3>
+                    <div class="chip-row" id="createResChips"></div>
+                </div>
+
+                <div class="field">
                     <h3 class="section-label mb-2">Style</h3>
                     <div class="chip-row" id="createStyleChips">
                         <button class="tag on" data-style="">None</button>
                     </div>
-                    <p class="text-[10px] mt-1" style="color: var(--c-label);" id="createStyleHint">Loading Venice's style presets…</p>
+                    <p class="hint" id="createStyleHint">Loading Venice's style presets…</p>
                 </div>
 
-                <div class="mb-4">
-                    <button id="createAdvToggle" class="w-full flex items-center justify-between px-4 py-2.5 card text-left" aria-expanded="false">
-                        <span class="text-[12px] font-semibold">Advanced</span>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color: var(--c-label);"><path d="M6 9l6 6 6-6"/></svg>
+                <div class="field">
+                    <button id="createAdvToggle" class="w-full flex items-center justify-between px-4 card text-left" style="min-height:50px;" aria-expanded="false" aria-controls="createAdv">
+                        <span class="text-[13px] font-semibold">Advanced options</span>
+                        <svg width="16" height="16" style="color: var(--c-label); transition: transform .2s;"><use href="#i-chev"/></svg>
                     </button>
-                    <div id="createAdv" class="hidden mt-3 card p-3">
-                        <div class="mb-3">
-                            <h3 class="section-label mb-1">Negative prompt</h3>
-                            <textarea id="createNegative" class="prompt-area w-full h-16 p-2" placeholder="What you don't want in the image…"></textarea>
+                    <div id="createAdv" class="hidden mt-3 card p-4">
+                        <div class="mb-4">
+                            <h3 class="section-label mb-2">Negative prompt</h3>
+                            <textarea id="createNegative" class="plain" rows="2" placeholder="What you don't want in the image…"></textarea>
                         </div>
-                        <div class="mb-3">
-                            <h3 class="section-label mb-1">Variants</h3>
-                            <div class="flex flex-wrap gap-1.5" id="createVariantChips"></div>
-                            <p class="text-[10px] mt-1" style="color: var(--c-label);">Ask for up to 4 in one call, then pick the best.</p>
+                        <div class="mb-4">
+                            <h3 class="section-label mb-2">Variants</h3>
+                            <div class="flex flex-wrap gap-2" id="createVariantChips"></div>
+                            <p class="hint">Up to 4 in one call — each extra variant adds render time.</p>
                         </div>
-                        <div class="mb-3">
-                            <h3 class="section-label mb-1">Seed</h3>
-                            <input id="createSeed" type="number" inputmode="numeric" class="text-input w-full text-[16px] px-3 py-1.5" placeholder="Random — set a number to repeat a result">
+                        <div class="mb-4">
+                            <h3 class="section-label mb-2">Seed</h3>
+                            <input id="createSeed" type="number" inputmode="numeric" class="text-input w-full px-3" placeholder="Random — set a number to repeat a result">
                         </div>
-                        <div class="flex flex-col gap-2 text-[12px]">
-                            <label class="flex items-center gap-2" style="cursor:pointer;"><input type="checkbox" id="createEnhance"> <span>Enhance my prompt automatically</span></label>
-                            <label class="flex items-center gap-2" style="cursor:pointer;"><input type="checkbox" id="createWebSearch"> <span>Let the model search the web first</span></label>
-                            <label class="flex items-center gap-2" style="cursor:pointer;"><input type="checkbox" id="createFast"> <span>Fast mode — skip prompt optimisation</span></label>
-                        </div>
+                        <label class="check"><input type="checkbox" id="createEnhance"> <span>Enhance my prompt automatically</span></label>
+                        <label class="check"><input type="checkbox" id="createWebSearch"> <span>Let the model search the web first <span class="speed medium">+10s</span></span></label>
+                        <label class="check"><input type="checkbox" id="createFast"> <span>Fast mode — skip prompt optimisation</span></label>
                     </div>
                 </div>
 
-                <button id="createGenerateBtn" class="glow-btn w-full h-12 flex items-center justify-center gap-2 text-sm mt-2">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-                    <span>Generate</span>
-                </button>
+                <div class="dock">
+                    <button id="createGenerateBtn" class="glow-btn primary-go" data-job-tab="create">
+                        <svg width="18" height="18"><use href="#i-bolt"/></svg>
+                        <span class="go-label">Generate</span>
+                    </button>
+                    <div class="dock-eta" id="createEta"></div>
+                </div>
 
-                <div id="createResult" class="hidden mt-6">
-                    <div class="card overflow-hidden">
-                        <img id="createResultImg" class="w-full" alt="Generated image" decoding="async">
-                    </div>
-                    <div id="createVariantStrip" class="hidden flex gap-2 mt-3 overflow-x-auto"></div>
-                    <div class="flex gap-2 mt-3">
-                        <button id="createDownloadBtn" class="btn-soft flex-1 py-2.5 text-sm">Download</button>
-                        <button id="createUseEditBtn" class="btn-soft flex-1 py-2.5 text-sm">Use as edit input</button>
-                        <button id="createIterateBtn" class="btn-soft flex-1 py-2.5 text-sm">Iterate</button>
+                <div id="createResult" class="result hidden">
+                    <div class="card result-media"><img id="createResultImg" class="main" alt="Generated image" decoding="async"><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="create" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="create" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
+                    <div id="createVariantStrip" class="variant-strip hidden"></div>
+                    <div class="result-meta" id="createMeta"></div>
+                    <div class="result-actions">
+                        <button class="act primary" data-act="save" data-src="create"><svg><use href="#i-save"/></svg>Save</button>
+                        <button class="act share-only" data-act="share" data-src="create"><svg><use href="#i-share"/></svg>Share</button>
+                        <button class="act" data-act="edit" data-src="create"><svg><use href="#i-edit"/></svg>Edit</button>
+                        <button class="act" data-act="again" data-src="create"><svg><use href="#i-redo"/></svg>Again</button>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- COMBINE TAB -->
-            <div id="tab-combine" class="tab-content p-4 max-w-3xl mx-auto w-full">
-                <div class="mb-4">
-                    <h3 class="section-label mb-2">Images (1-3)</h3>
-                    <div id="combineThumbs" class="flex gap-2 flex-wrap mb-3"></div>
-                    <button id="combineAddBtn" class="btn-soft px-4 py-2 text-sm">+ Add image</button>
+            <!-- ==================== COMBINE ==================== -->
+            <section id="tab-combine" class="tab-content p-4 max-w-2xl mx-auto w-full">
+                <header class="tab-hero"><h2>Blend <em>up to three</em> photos</h2><p>Merge people, places and things into one new image.</p></header>
+                <div class="field">
+                    <div class="field-head">
+                        <h3 class="section-label">Photos <span id="combineCountLabel" style="color: var(--c-dim);">0 / 3</span></h3>
+                        <span class="text-[11px]" style="color: var(--c-label);">HEIC ok · 25 MB max</span>
+                    </div>
+                    <div id="combineSlots" class="slots"></div>
                     <input type="file" id="combineFileInput" accept="image/*,.heic,.heif" multiple class="hidden">
                 </div>
 
-                <div class="mb-4">
-                    <div class="flex items-center justify-between mb-2">
-                        <h3 class="section-label">Prompt</h3>
-                        <button id="combineOptimizeBtn" class="optimize-btn">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9.19 8.63L2 9.24l5.46 4.73L5.82 21L12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61z"/></svg>
-                            <span>Optimize</span>
-                        </button>
+                <div class="field">
+                    <div class="field-head">
+                        <h3 class="section-label">How should they blend?</h3>
+                        <button id="combineOptimizeBtn" class="optimize-btn"><svg width="11" height="11"><use href="#i-star"/></svg><span>Optimize</span></button>
                     </div>
-                    <textarea id="combinePrompt" placeholder="Describe how to blend the images..." class="prompt-area w-full h-24 p-3"></textarea>
-                    <div class="flex justify-between text-[10px] mt-1" style="color: var(--c-label);">
-                        <span id="combineCharCount">0 / 7,500</span>
+                    <div class="prompt-wrap">
+                        <textarea id="combinePrompt" placeholder="e.g. put the person from photo 1 in the landscape of photo 2, golden hour light" class="prompt-area" rows="3" enterkeyhint="done"></textarea>
+                        <div class="prompt-foot"><span id="combineCharCount">0 / 7,500</span><button class="prompt-clear" data-clear="combinePrompt">Clear</button></div>
                     </div>
                 </div>
 
-                <div class="mb-4">
+                <div class="field">
                     <h3 class="section-label mb-2">Model</h3>
-                    <button id="combineModelPill" class="card w-full flex items-center justify-between px-4 py-3 text-left">
-                        <div>
-                            <div id="combineModelName" class="font-semibold text-sm">Grok Imagine 2.0 Edit</div>
-                            <div id="combineModelPrice" class="text-[10px] font-mono" style="color: var(--c-dim);">$0.07</div>
-                        </div>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color: var(--c-label);"><path d="M6 9l6 6 6-6"/></svg>
+                    <button id="combineModelPill" class="card model-pill">
+                        <div class="flex items-center gap-3 min-w-0"><div class="mp-icon" id="combineModelIcon" aria-hidden="true">·</div><div class="min-w-0">
+                            <div id="combineModelName" class="mp-name truncate">Grok Imagine 2.0 Edit</div>
+                            <div class="mp-meta"><span id="combineModelPrice">$0.07</span><span id="combineModelSpeed"></span></div>
+                        </div></div>
+                        <svg width="16" height="16" style="color: var(--c-label);" class="shrink-0"><use href="#i-chev"/></svg>
                     </button>
                 </div>
 
-                <button id="combineBlendBtn" class="glow-btn w-full h-12 flex items-center justify-center gap-2 text-sm mt-2">
-                    <span>Blend</span>
-                </button>
+                <div class="dock">
+                    <button id="combineBlendBtn" class="glow-btn primary-go" data-job-tab="combine">
+                        <svg width="18" height="18"><use href="#i-bolt"/></svg>
+                        <span class="go-label">Blend</span>
+                    </button>
+                    <div class="dock-eta" id="combineEta"></div>
+                </div>
 
-                <div id="combineResult" class="hidden mt-6">
-                    <div class="card overflow-hidden">
-                        <img id="combineResultImg" class="w-full" alt="Combined image" decoding="async">
-                    </div>
-                    <div class="flex gap-2 mt-3">
-                        <button id="combineDownloadBtn" class="btn-soft flex-1 py-2.5 text-sm">Download</button>
-                        <button id="combineUseEditBtn" class="btn-soft flex-1 py-2.5 text-sm">Use as edit input</button>
+                <div id="combineResult" class="result hidden">
+                    <div class="card result-media"><img id="combineResultImg" class="main" alt="Combined image" decoding="async"><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="combine" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="combine" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
+                    <div class="result-meta" id="combineMeta"></div>
+                    <div class="result-actions">
+                        <button class="act primary" data-act="save" data-src="combine"><svg><use href="#i-save"/></svg>Save</button>
+                        <button class="act share-only" data-act="share" data-src="combine"><svg><use href="#i-share"/></svg>Share</button>
+                        <button class="act" data-act="edit" data-src="combine"><svg><use href="#i-edit"/></svg>Edit</button>
+                        <button class="act" data-act="again" data-src="combine"><svg><use href="#i-redo"/></svg>Again</button>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <!-- EDIT TAB -->
-            <div id="tab-edit" class="tab-content p-4 max-w-3xl mx-auto w-full">
-                <div class="mb-4">
-                    <h3 class="section-label mb-2">Image</h3>
-                    <div id="editDropZone" class="dropzone w-full p-8 flex flex-col items-center justify-center gap-3" style="min-height: 160px;">
+            <!-- ==================== EDIT ==================== -->
+            <section id="tab-edit" class="tab-content p-4 max-w-2xl mx-auto w-full">
+                <header class="tab-hero"><h2>Change <em>just what you want</em></h2><p>Paint a mask so everything else stays exactly as it was.</p></header>
+                <div class="field">
+                    <h3 class="section-label mb-2">Photo</h3>
+                    <div id="editDropZone" class="dropzone w-full p-8 flex flex-col items-center justify-center gap-3 text-center" style="min-height: 180px;" role="button" tabindex="0" aria-label="Choose a photo to edit">
                         <div class="dz-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></div>
-                        <p class="text-sm" style="color: var(--c-dim);">Drop, paste or tap to upload a photo</p>
-                        <input type="file" id="editFileInput" accept="image/*,.heic,.heif" class="hidden">
+                        <p class="text-[14px] font-semibold">Tap to choose a photo</p>
+                        <p class="text-[12px]" style="color: var(--c-label);">Camera roll, files, drag &amp; drop or paste · HEIC ok</p>
                     </div>
+                    <input type="file" id="editFileInput" accept="image/*,.heic,.heif" class="hidden">
 
                     <div id="editImagePreview" class="hidden">
-                        <!-- Photo with the mask canvas laid exactly over it -->
                         <div class="mask-stage card" id="editStage">
                             <img id="editPreviewImg" alt="Edit input" draggable="false">
                             <canvas id="editMaskCanvas" class="mask-canvas" aria-label="Mask painting area"></canvas>
                         </div>
-                        <div class="flex gap-2 mt-3 flex-wrap">
-                            <button id="editMaskBtn" class="btn-soft px-4 py-2 text-sm flex items-center gap-1.5">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
+                        <div class="flex gap-2 mt-3 flex-wrap items-center">
+                            <button id="editMaskBtn" class="btn-soft px-4 text-[13px] flex items-center gap-1.5" style="min-height:42px;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/></svg>
                                 <span id="editMaskBtnLabel">Paint mask</span>
                             </button>
-                            <button id="editChangeBtn" class="btn-soft px-4 py-2 text-sm">Change photo</button>
-                            <span id="editMaskBadge" class="hidden self-center text-[11px] font-semibold px-2 py-1 rounded-lg" style="background: rgba(255,90,78,0.08); color: var(--c-glow3);">Mask on</span>
+                            <button id="editChangeBtn" class="btn-soft px-4 text-[13px]" style="min-height:42px;">Change photo</button>
+                            <span id="editMaskBadge" class="hidden text-[11px] font-semibold px-2.5 py-1 rounded-lg" style="background: rgba(255,90,78,0.1); color: var(--c-glow3);">Mask on</span>
                         </div>
                         <div id="editMaskTools" class="hidden mt-3 card p-3">
                             <div class="flex items-center gap-2 flex-wrap">
-                                <button id="editMaskBrush" class="tag active">Brush</button>
-                                <button id="editMaskEraser" class="tag">Eraser</button>
-                                <button id="editMaskClear" class="tag" style="color: #dc2626;">Clear</button>
-                                <label class="flex items-center gap-2 text-[11px] ml-auto" style="color: var(--c-dim);">
+                                <button id="editMaskBrush" class="tag sm active">Brush</button>
+                                <button id="editMaskEraser" class="tag sm">Eraser</button>
+                                <button id="editMaskClear" class="tag sm danger">Clear</button>
+                                <label class="flex items-center gap-2 text-[12px] ml-auto" style="color: var(--c-dim); min-width: 140px;">
                                     Size
-                                    <input id="editMaskSize" type="range" min="6" max="80" value="24" class="range w-24">
+                                    <input id="editMaskSize" type="range" min="6" max="80" value="24" class="range">
                                 </label>
                             </div>
-                            <p class="text-[11px] mt-2" style="color: var(--c-dim);">Paint over the area to change. Only the painted area is replaced; the rest of the photo stays as-is.</p>
+                            <p class="hint">Paint over the area to change. Only the painted area is replaced; the rest of the photo stays as-is.</p>
                         </div>
                     </div>
                 </div>
 
-                <div class="mb-4">
-                    <div class="flex items-center justify-between mb-2">
-                        <h3 class="section-label">Prompt</h3>
-                        <button id="editOptimizeBtn" class="optimize-btn">
-                            <svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L9.19 8.63L2 9.24l5.46 4.73L5.82 21L12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61z"/></svg>
-                            <span>Optimize</span>
-                        </button>
+                <div class="field">
+                    <div class="field-head">
+                        <h3 class="section-label">What should change?</h3>
+                        <button id="editOptimizeBtn" class="optimize-btn"><svg width="11" height="11"><use href="#i-star"/></svg><span>Optimize</span></button>
                     </div>
-                    <textarea id="editPrompt" placeholder="Describe the edit..." class="prompt-area w-full h-24 p-3"></textarea>
-                    <div class="flex justify-between text-[10px] mt-1" style="color: var(--c-label);">
-                        <span id="editCharCount">0 / 7,500</span>
+                    <div class="prompt-wrap">
+                        <textarea id="editPrompt" placeholder="e.g. make the jacket deep green, keep everything else" class="prompt-area" rows="3" enterkeyhint="done"></textarea>
+                        <div class="prompt-foot"><span id="editCharCount">0 / 7,500</span><button class="prompt-clear" data-clear="editPrompt">Clear</button></div>
                     </div>
                 </div>
 
-                <div class="mb-4">
-                    <h3 class="section-label mb-2">Edit Model</h3>
-                    <button id="editModelPill" class="card w-full flex items-center justify-between px-4 py-3 text-left">
-                        <div>
-                            <div id="editModelName" class="font-semibold text-sm">Grok Imagine 2.0 Edit</div>
-                            <div id="editModelPrice" class="text-[10px] font-mono" style="color: var(--c-dim);">$0.07</div>
-                        </div>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="color: var(--c-label);"><path d="M6 9l6 6 6-6"/></svg>
+                <div class="field">
+                    <h3 class="section-label mb-2">Edit model</h3>
+                    <button id="editModelPill" class="card model-pill">
+                        <div class="flex items-center gap-3 min-w-0"><div class="mp-icon" id="editModelIcon" aria-hidden="true">·</div><div class="min-w-0">
+                            <div id="editModelName" class="mp-name truncate">Grok Imagine 2.0 Edit</div>
+                            <div class="mp-meta"><span id="editModelPrice">$0.07</span><span id="editModelSpeed"></span></div>
+                        </div></div>
+                        <svg width="16" height="16" style="color: var(--c-label);" class="shrink-0"><use href="#i-chev"/></svg>
                     </button>
                 </div>
 
-                <div class="mb-4" id="editAspectSection">
-                    <h3 class="section-label mb-2">Aspect Ratio</h3>
-                    <div class="flex flex-wrap gap-1.5" id="editAspectChips"></div>
-                    <p id="editAspectNote" class="hidden text-[11px] mt-1.5" style="color: var(--c-dim);">Masked edits keep the photo's original framing.</p>
+                <div class="field" id="editAspectSection">
+                    <h3 class="section-label mb-2">Aspect ratio</h3>
+                    <div class="chip-row" id="editAspectChips"></div>
+                    <p id="editAspectNote" class="hidden hint">Masked edits keep the photo's original framing.</p>
                 </div>
 
-                <div class="mb-4 hidden" id="editResSection">
-                    <h3 class="section-label mb-2">Resolution</h3>
-                    <div class="flex flex-wrap gap-1.5" id="editResChips"></div>
+                <div class="dock">
+                    <button id="editApplyBtn" class="glow-btn primary-go" data-job-tab="edit">
+                        <svg width="18" height="18"><use href="#i-bolt"/></svg>
+                        <span class="go-label">Apply edit</span>
+                    </button>
+                    <div class="dock-eta" id="editEta"></div>
                 </div>
 
-                <button id="editApplyBtn" class="glow-btn w-full h-12 flex items-center justify-center gap-2 text-sm mt-2">
-                    <span>Apply Edit</span>
-                </button>
-
-                <div id="editResult" class="hidden mt-6">
-                    <div class="card overflow-hidden">
-                        <div id="editCompareWrap" class="w-full"></div>
+                <div id="editResult" class="result hidden">
+                    <div class="card result-media"><div id="editCompareWrap"></div><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="edit" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="edit" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
+                    <p class="hint">Drag across the image to compare before and after.</p>
+                    <div class="result-meta" id="editMeta"></div>
+                    <div class="result-actions">
+                        <button class="act primary" data-act="save" data-src="edit"><svg><use href="#i-save"/></svg>Save</button>
+                        <button class="act share-only" data-act="share" data-src="edit"><svg><use href="#i-share"/></svg>Share</button>
+                        <button class="act" data-act="upscale" data-src="edit" id="editUpscaleBtn"><svg><use href="#i-up"/></svg>Upscale</button>
+                        <button class="act" data-act="bgremove" data-src="edit" id="editBgRemoveBtn"><svg><use href="#i-cut"/></svg>Cut out</button>
+                        <button class="act" data-act="iterate" data-src="edit"><svg><use href="#i-redo"/></svg>Keep editing</button>
                     </div>
-                    <p class="text-[11px] mt-2" style="color: var(--c-label);">Press and hold the result to see the original.</p>
-                    <div class="flex gap-2 mt-3 flex-wrap">
-                        <button id="editDownloadBtn" class="btn-soft px-4 py-2.5 text-sm">Download</button>
-                        <button id="editUpscaleBtn" class="btn-soft px-4 py-2.5 text-sm">Upscale 2x</button>
-                        <button id="editBgRemoveBtn" class="btn-soft px-4 py-2.5 text-sm">Remove BG</button>
-                        <button id="editIterateBtn" class="btn-soft px-4 py-2.5 text-sm">Iterate</button>
-                    </div>
                 </div>
-            </div>
+            </section>
 
-                            <!-- ABOUT TAB — visual, annotated walkthroughs. Every screen below is a
-                     live HTML mock of the real UI; the numbered pins sit exactly where you
-                     tap. Mask gets the full animated brush replay. -->
-                <div id="tab-about" class="tab-content p-4 max-w-3xl mx-auto w-full text-sm" style="color: var(--c-dim);">
+            <!-- ==================== GUIDE ==================== -->
+            <section id="tab-about" class="tab-content p-4 max-w-2xl mx-auto w-full text-sm" style="color: var(--c-dim);">
+                <header class="tab-hero"><h2>How <em>vivMorph</em> works</h2><p>Model speeds, saving to your phone, and step-by-step walkthroughs.</p></header>
+                <img class="about-hero mb-5" src="/assets/hero.webp" alt="vivMorph" width="2752" height="1536" loading="lazy" decoding="async">
 
-                    <img class="about-hero mb-5" src="/assets/hero.webp" alt="vivMorph" width="2752" height="1536" loading="lazy" decoding="async">
+                <div class="mb-6 p-4 card">
+                    <div class="flex items-center justify-between mb-1">
+                        <h3 class="font-semibold" style="color: var(--c-text);">How long each model takes</h3>
+                        <span class="chip-mono" id="speedSource">typical</span>
+                    </div>
+                    <p class="text-[12.5px] mb-3">Times are for one image at 1K. Higher resolutions and extra variants take longer. Once you've run a model, its row switches to your own measured average.</p>
+                    <div class="flex gap-2 mb-3" id="speedTabs">
+                        <button class="tag sm on" data-speed-tab="create">Create</button>
+                        <button class="tag sm" data-speed-tab="edit">Edit &amp; Combine</button>
+                    </div>
+                    <div id="speedTable"></div>
+                </div>
 
-                    <h2 class="text-lg font-bold mb-1" style="color: var(--c-text);">See it, then do it</h2>
-                    <p class="text-[13px] mb-4">Pick a feature, then step through the exact taps. The pins sit on the real control — tap a pin or a step to jump.</p>
+                <h2 class="text-lg font-bold mb-1" style="color: var(--c-text);">See it, then do it</h2>
+                <p class="text-[13px] mb-4">Pick a feature, then step through the exact taps. The pins sit on the real control — tap a pin or a step to jump.</p>
 
                     <div class="walk-chips mb-4" id="walkChips">
                         <button class="tag" data-walk="create">Create</button>
@@ -400,117 +423,345 @@
 
                     <ol class="steps mb-6" id="walkSteps"></ol>
 
-                    <div class="mb-4 p-4 card">
-                        <h3 class="font-semibold mb-2" style="color: var(--c-text);">Why the mask matters</h3>
-                        <p class="text-[13px]">Without a mask, an edit model is free to redraw the whole picture. With one, only the painted area is replaced and everything else stays pixel-for-pixel. That is the difference between "an image like mine" and "my image, changed here".</p>
-                    </div>
-
-                    <div class="mb-4 p-4 card">
-                        <h3 class="font-semibold mb-2" style="color: var(--c-text);">Styles, variants and speed</h3>
-                        <p class="text-[13px]">Create can apply any of Venice's 76 style presets, ask for up to 4 variants in one call so you can pick the best, and turn on web search or prompt enhancement. The fast toggle skips the prompt-optimisation pass when you want a result quickly.</p>
-                    </div>
-
-                    <div class="mb-4 p-4 card">
-                        <h3 class="font-semibold mb-2" style="color: var(--c-text);">Models + pricing</h3>
-                        <p class="text-[13px]">All models come from the live Venice catalog. Create lists text-to-image models; Edit and Combine list only Venice's image-edit models. Prices are shown in the model picker.</p>
-                    </div>
-
-                    <div class="p-4 card">
-                        <h3 class="font-semibold mb-2" style="color: var(--c-text);">Leaving and coming back</h3>
-                        <p class="text-[13px]">Switch apps, lock the phone, close the tab — it is fine. In-flight work is written down before it starts and your results are stored on this device, so reopening vivMorph puts you back where you were with the image still there. Nothing is uploaded anywhere except to Venice to make the image.</p>
-                    </div>
+                <div class="mb-4 p-4 card">
+                    <h3 class="font-semibold mb-2" style="color: var(--c-text);">Saving to your phone</h3>
+                    <p class="text-[13px]"><b style="color:var(--c-text)">iPhone &amp; iPad:</b> tap <b style="color:var(--c-text)">Save</b>, then choose <b style="color:var(--c-text)">Save Image</b> in the share sheet — it goes straight to Photos. <b style="color:var(--c-text)">Android:</b> Save downloads the file; it appears in Files and your gallery under Downloads. Opened vivMorph inside Instagram, Facebook or another app? Those browsers block downloads, so Save shows the picture and you press and hold it to keep it.</p>
                 </div>
-            </main>
+
+                <div class="mb-4 p-4 card">
+                    <h3 class="font-semibold mb-2" style="color: var(--c-text);">Why the mask matters</h3>
+                    <p class="text-[13px]">Without a mask, an edit model is free to redraw the whole picture. With one, only the painted area is replaced and everything else stays pixel-for-pixel. That is the difference between "an image like mine" and "my image, changed here".</p>
+                </div>
+
+                <div class="mb-4 p-4 card">
+                    <h3 class="font-semibold mb-2" style="color: var(--c-text);">While it renders</h3>
+                    <p class="text-[13px]">The waiting screen shows real upload progress, the model's expected render time and how far along it is. Tap <b style="color:var(--c-text)">Keep browsing</b> to shrink it to a pill and carry on — you'll get a nudge when the image is ready. The screen stays awake while a job runs; on iPhone keep vivMorph in front, because iOS pauses web requests in apps you switch away from.</p>
+                </div>
+
+                <div class="p-4 card">
+                    <h3 class="font-semibold mb-2" style="color: var(--c-text);">Your images stay on this device</h3>
+                    <p class="text-[13px]">Results are kept in this browser's storage (History, top right). Nothing is uploaded anywhere except to Venice to make the image. Clearing site data clears your history.</p>
+                </div>
+            </section>
+        </main>
     </div>
 
-    <!-- TOASTS — non-blocking feedback (the CSS lives in styles.css as #toastHost/.toast) -->
+    <!-- TOASTS -->
     <div id="toastHost" aria-live="polite"></div>
 
-    <!-- MODEL PICKER MODAL (shared) -->
-    <div id="modelModal" class="fixed inset-0 z-[100] hidden">
-        <div class="absolute inset-0 overlay-backdrop" id="modelModalBackdrop"></div>
-        <div class="absolute inset-4 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-lg sm:max-h-[80vh] card overflow-hidden flex flex-col" style="border-radius: 20px;">
-            <div class="p-4 flex items-start justify-between gap-3 shrink-0" style="border-bottom: 1px solid var(--c-border);">
-                <div class="flex-1">
-                    <h2 id="modelModalTitle" class="text-sm font-bold">Select Model</h2>
-                    <input id="modelFilter" type="text" placeholder="Filter models..." class="text-input mt-2 w-full text-[16px] px-3 py-1.5">
+    <!-- MODEL PICKER -->
+    <div id="modelSheet" class="sheet-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="modelSheetTitle">
+        <div class="sheet-backdrop" data-close="modelSheet"></div>
+        <div class="sheet">
+            <div class="sheet-grab"></div>
+            <div class="sheet-head" style="flex-direction:column;align-items:stretch;">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 id="modelSheetTitle">Choose a model</h2>
+                    <button class="icon-btn" data-close="modelSheet" aria-label="Close"><svg width="16" height="16"><use href="#i-x"/></svg></button>
                 </div>
-                <button id="closeModelModal" class="icon-btn" aria-label="Close">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                </button>
+                <input id="modelFilter" type="search" placeholder="Search models…" class="text-input mt-3 w-full px-3" autocomplete="off">
+                <div class="sort-row" id="modelSort">
+                    <button class="tag sm on" data-sort="rec">Recommended</button>
+                    <button class="tag sm" data-sort="fast">Fastest</button>
+                    <button class="tag sm" data-sort="cheap">Cheapest</button>
+                </div>
             </div>
-            <div id="modelList" class="p-4 overflow-y-auto flex-1 space-y-2"></div>
+            <div id="modelList" class="sheet-body"></div>
         </div>
     </div>
 
-    <!-- MERCURY PREVIEW SHEET -->
-    <div id="mercurySheet" class="hidden fixed bottom-0 left-0 right-0 z-[110] p-4 card" style="border-radius: 20px 20px 0 0; padding-bottom: max(1rem, env(safe-area-inset-bottom));">
-        <div class="max-w-3xl mx-auto">
-            <div class="text-xs mb-2 font-semibold" style="color: var(--c-dim);">Optimized prompt preview</div>
-            <div class="grid grid-cols-2 gap-3 text-sm">
-                <div>
-                    <div class="text-[10px] mb-1" style="color: var(--c-label);">Original</div>
-                    <div id="mercuryOriginal" class="p-3 rounded-xl text-[13px] opacity-70" style="background: var(--c-surface2);"></div>
+    <!-- MERCURY PREVIEW -->
+    <div id="mercurySheet" class="sheet-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="mercuryTitle">
+        <div class="sheet-backdrop" data-close="mercurySheet"></div>
+        <div class="sheet">
+            <div class="sheet-grab"></div>
+            <div class="sheet-head"><h2 id="mercuryTitle">Optimized prompt</h2><button class="icon-btn" data-close="mercurySheet" aria-label="Close"><svg width="16" height="16"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-body">
+                <div class="section-label mb-1.5">Yours</div>
+                <div id="mercuryOriginal" class="p-3 rounded-xl text-[13px] mb-3" style="background: var(--c-surface2); color: var(--c-dim);"></div>
+                <div class="section-label mb-1.5" style="color: var(--c-glow-hi);">Optimized</div>
+                <div id="mercuryOptimized" class="p-3 rounded-xl text-[14px] leading-relaxed" style="background: var(--c-glow-soft); -webkit-user-select:text; user-select:text;"></div>
+                <div class="flex gap-2 mt-4">
+                    <button id="mercuryKeepBtn" class="btn-soft flex-1 text-sm" style="min-height:50px;">Keep mine</button>
+                    <button id="mercuryUseBtn" class="glow-btn flex-1 text-sm" style="min-height:50px;">Use optimized</button>
                 </div>
-                <div>
-                    <div class="text-[10px] mb-1" style="color: var(--c-label);">Optimized</div>
-                    <div id="mercuryOptimized" class="p-3 rounded-xl text-[13px]" style="background: var(--c-glow-soft);"></div>
-                </div>
-            </div>
-            <div class="flex gap-2 mt-3">
-                <button id="mercuryUseBtn" class="glow-btn flex-1 py-2.5 text-sm">Use optimized</button>
-                <button id="mercuryKeepBtn" class="btn-soft flex-1 py-2.5 text-sm">Keep mine</button>
             </div>
         </div>
     </div>
 
     <!-- HISTORY -->
-    <div id="historyModal" class="fixed inset-0 z-[100] hidden">
-        <div class="absolute inset-0 overlay-backdrop" id="historyModalBackdrop"></div>
-        <div class="absolute inset-4 sm:inset-auto sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-full sm:max-w-md sm:max-h-[70vh] card overflow-hidden flex flex-col" style="border-radius: 20px;">
-            <div class="p-4 flex items-center justify-between shrink-0" style="border-bottom: 1px solid var(--c-border);">
-                <h2 class="text-sm font-bold">History</h2>
+    <div id="historySheet" class="sheet-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+        <div class="sheet-backdrop" data-close="historySheet"></div>
+        <div class="sheet">
+            <div class="sheet-grab"></div>
+            <div class="sheet-head">
+                <h2 id="historyTitle">History</h2>
                 <div class="flex items-center gap-2">
-                    <button id="clearHistoryBtn" class="tag" style="color: #dc2626;">Clear</button>
-                    <button id="closeHistoryModal" class="icon-btn" aria-label="Close">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-                    </button>
+                    <button id="clearHistoryBtn" class="tag sm danger">Clear all</button>
+                    <button class="icon-btn" data-close="historySheet" aria-label="Close"><svg width="16" height="16"><use href="#i-x"/></svg></button>
                 </div>
             </div>
-            <div id="historyModalItems" class="p-4 overflow-y-auto flex-1 grid grid-cols-2 gap-2.5 content-start"></div>
+            <div class="sheet-body"><div id="historyItems" class="hist-grid"></div></div>
         </div>
     </div>
 
-    <div id="errorModal" class="fixed inset-0 z-[200] hidden">
-        <div class="absolute inset-0 overlay-backdrop"></div>
-        <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-sm p-5 card" style="border-color: rgba(220,38,38,0.25);">
-            <h3 class="text-sm font-bold mb-2">Something went wrong</h3>
-            <p id="errorMessage" class="text-xs mb-4 break-words" style="color: var(--c-dim);"></p>
-            <button id="closeError" class="btn-soft w-full py-2.5 text-xs">Dismiss</button>
+    <!-- HISTORY VIEWER -->
+    <div id="viewerSheet" class="sheet-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+        <div class="sheet-backdrop" data-close="viewerSheet"></div>
+        <div class="sheet">
+            <div class="sheet-grab"></div>
+            <div class="sheet-head"><h2 id="viewerTitle">Image</h2><button class="icon-btn" data-close="viewerSheet" aria-label="Close"><svg width="16" height="16"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-body">
+                <div class="result-media viewer-media"><img id="viewerImg" class="viewer-img" alt=""><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="viewer" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="viewer" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
+                <p id="viewerPrompt" class="text-[13px] mt-3 leading-relaxed" style="color: var(--c-dim); -webkit-user-select:text; user-select:text;"></p>
+                <div id="viewerMeta" class="result-meta"></div>
+                <div class="result-actions">
+                    <button class="act primary" data-act="save" data-src="viewer"><svg><use href="#i-save"/></svg>Save</button>
+                    <button class="act share-only" data-act="share" data-src="viewer"><svg><use href="#i-share"/></svg>Share</button>
+                    <button class="act" data-act="edit" data-src="viewer"><svg><use href="#i-edit"/></svg>Edit</button>
+                    <button class="act" data-act="delete" data-src="viewer" style="color: var(--c-danger);"><svg><use href="#i-x"/></svg>Delete</button>
+                </div>
+            </div>
         </div>
     </div>
 
-    <div id="loadingOverlay" class="hidden fixed inset-0 z-[150] flex items-center justify-center" style="background: rgba(11,13,16,0.88);">
-        <div class="text-center">
-            <div class="w-16 h-16 rounded-2xl flex items-center justify-center mb-4 mx-auto card">
-                <svg class="spinner h-7 w-7" style="color: var(--c-glow);" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/>
-                    <path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/>
-                </svg>
-            </div>
-            <p id="progressText" class="text-xs font-medium mb-3">Processing...</p>
-            <div class="w-48 h-1.5 rounded-full overflow-hidden mx-auto" style="background: var(--c-surface3);">
-                <div id="progressBar" class="h-full rounded-full transition-all duration-500" style="width:0%; background: linear-gradient(90deg, #e8722f, #2ec4a6);"></div>
+    <!-- SAVE FALLBACK (in-app browsers, old iOS): press-and-hold to keep the image -->
+    <div id="saveSheet" class="sheet-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="saveTitle">
+        <div class="sheet-backdrop" data-close="saveSheet"></div>
+        <div class="sheet">
+            <div class="sheet-grab"></div>
+            <div class="sheet-head"><h2 id="saveTitle">Save this image</h2><button class="icon-btn" data-close="saveSheet" aria-label="Close"><svg width="16" height="16"><use href="#i-x"/></svg></button></div>
+            <div class="sheet-body">
+                <img id="saveImg" class="save-img" alt="Your image — press and hold to save">
+                <div class="save-steps" id="saveSteps"></div>
+                <button id="saveTryDownload" class="btn-soft w-full mt-4 text-sm" style="min-height:48px;">Try a direct download instead</button>
             </div>
         </div>
     </div>
+
+    <!-- ERROR -->
+    <div id="errorModal" class="sheet-wrap hidden" role="alertdialog" aria-modal="true" aria-labelledby="errorTitle" style="z-index:200;">
+        <div class="sheet-backdrop" data-close="errorModal"></div>
+        <div class="sheet" style="max-width:440px;">
+            <div class="sheet-grab"></div>
+            <div class="sheet-body">
+                <h3 id="errorTitle" class="text-[15px] font-bold mb-2">Something went wrong</h3>
+                <p id="errorMessage" class="text-[13px] mb-4 break-words leading-relaxed" style="color: var(--c-dim);"></p>
+                <button class="btn-soft w-full text-sm" style="min-height:48px;" data-close="errorModal">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== WAITING SCREEN ==================== -->
+    <div id="jobWrap" class="job-wrap hidden" role="dialog" aria-modal="true" aria-labelledby="jobTitle">
+        <div class="job-backdrop"></div>
+        <div class="job" id="jobPanel">
+            <div class="job-top">
+                <button class="job-x" id="jobMinBtn" aria-label="Keep browsing while it renders"><svg width="18" height="18"><use href="#i-chev"/></svg></button>
+                <div class="job-title"><b id="jobTitle">Creating</b><small id="jobSub">Grok Imagine 2.0</small></div>
+                <button class="job-x cancel" id="jobCancelBtn">Cancel</button>
+            </div>
+
+            <div class="job-stage-wrap">
+                <div class="job-stage" id="jobStage" aria-hidden="true">
+                    <img class="js-photo hidden" id="jobPhoto" alt="">
+                    <div class="js-aurora"><i></i><i></i><i></i></div>
+                    <div class="js-grain"></div>
+                    <div class="js-reveal" id="jobReveal"></div>
+                    <div class="js-scan"></div>
+                    <div class="js-center">
+                        <div class="js-pct" id="jobPct">0<small>%</small></div>
+                        <div class="js-msg" id="jobMsg">Getting ready</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="job-model" id="jobModelChips"></div>
+
+            <div class="job-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="jobTrack">
+                <div class="job-bar" id="jobBar"></div>
+                <div class="job-eta-mark hidden" id="jobEtaMark" title="Expected finish"></div>
+            </div>
+            <div class="job-times">
+                <span><b id="jobElapsed">0:00</b> elapsed</span>
+                <span id="jobRemain">estimating…</span>
+            </div>
+            <div id="jobNote" class="job-note hidden"></div>
+
+            <div class="job-steps" id="jobSteps">
+                <div class="job-step" data-step="upload"><i>1</i>Upload<small></small></div>
+                <div class="job-step" data-step="render"><i>2</i>Render<small></small></div>
+                <div class="job-step" data-step="download"><i>3</i>Download<small></small></div>
+                <div class="job-step" data-step="finish"><i>4</i>Finish<small></small></div>
+            </div>
+
+            <div class="job-prompt hidden" id="jobPrompt"></div>
+
+            <div class="job-card hidden" id="jobSpeedCard">
+                <h4><span>Typical render time</span><span id="jobSpeedSrc" style="letter-spacing:0;text-transform:none;font-weight:600;"></span></h4>
+                <div id="jobSpeed"></div>
+            </div>
+
+            <div class="job-card">
+                <div class="job-tip" id="jobTip" role="button" tabindex="0" aria-label="Next tip"><b>Tip</b><span></span></div>
+            </div>
+
+            <div class="job-actions">
+                <button class="btn-soft" id="jobMinBtn2">Keep browsing</button>
+            </div>
+        </div>
+    </div>
+
+    <button id="jobPill" class="job-pill hidden" aria-label="Show progress">
+        <svg viewBox="0 0 36 36"><circle class="ring-bg" cx="18" cy="18" r="15" fill="none" stroke-width="3.5"/><circle class="ring-fg" id="jobPillRing" cx="18" cy="18" r="15" fill="none" stroke-width="3.5" stroke-dasharray="94.25" stroke-dashoffset="94.25"/></svg>
+        <span class="pl-text" id="jobPillText">Creating 0%</span>
+    </button>
 
     <script>
-    // vivMorph v2 - AI Image Studio. Four tabs: Create, Combine, Edit, About.
+    // vivMorph v3 — AI Image Studio. Four tabs: Create, Combine, Edit, Guide.
 
     const HEIC_LIB = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js';
     const MODEL_CACHE_KEY = 'vivmorph_models_v3';
-    const HISTORY_LIMIT = 30;
+    const TIMING_KEY = 'vivmorph_timings_v1';
+    const HISTORY_LIMIT = 40;
+    const FN = '/.netlify/functions/';
+    const BASE_TITLE = document.title;
+
+    // ==================== PLATFORM ====================
+    // Saving an image works differently on every phone, so detect what we are on.
+    const PLATFORM = (() => {
+        const ua = navigator.userAgent || '';
+        const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        const android = /Android/i.test(ua);
+        // In-app browsers (Instagram, Facebook, TikTok, Android WebViews...) silently drop downloads.
+        const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|musical_ly|TikTok|Twitter|LinkedInApp|Pinterest/i.test(ua) || (android && /; wv\)/.test(ua));
+        let coarse = false; try { coarse = matchMedia('(pointer: coarse)').matches; } catch {}
+        return { ios, android, inApp, mobile: ios || android || coarse };
+    })();
+    const CAN_SHARE_FILES = (() => {
+        try {
+            return !!(navigator.share && navigator.canShare &&
+                navigator.canShare({ files: [new File([new Uint8Array([137, 80, 78, 71])], 'probe.png', { type: 'image/png' })] }));
+        } catch { return false; }
+    })();
+
+    // ==================== TIMING ====================
+    // How long a model takes depends mostly on the model family, then resolution and
+    // variant count. We start from typical times and replace them with this device's
+    // own measurements (median of the last 8 runs per model) as soon as it has any.
+    const Timing = {
+        RULES: [
+            [/gpt-image|openai|dall-?e/, 75],
+            [/nano-banana-pro|gemini-3|imagen-4-ultra/, 32],
+            [/nano-banana|gemini/, 16],
+            [/flux-2-max|flux-max/, 28],
+            [/flux-2-pro|flux.*pro/, 18],
+            [/flux/, 12],
+            [/seedream/, 22],
+            [/hidream/, 22],
+            [/ideogram/, 22],
+            [/recraft/, 18],
+            [/qwen.*pro/, 20],
+            [/qwen/, 14],
+            [/grok.*quality/, 22],
+            [/grok/, 11],
+            [/imagen/, 18],
+            [/wan/, 30],
+            [/lustify|sdxl|sd35|venice-sd|pony|chroma|z-image/, 9],
+        ],
+        RES: { '0.5K': 0.75, '1K': 1, '1.5K': 1.15, '2K': 1.35, '3K': 1.6, '4K': 1.9 },
+        base(op, id) {
+            if (op === 'upscale') return 14;
+            if (op === 'bgremove') return 9;
+            id = String(id || '').toLowerCase();
+            let s = 20;
+            for (const [re, v] of this.RULES) if (re.test(id)) { s = v; break; }
+            if (op === 'edit') s *= 1.15;
+            if (op === 'combine') s *= 1.3;
+            return s;
+        },
+        mult(op, o) {
+            o = o || {};
+            let m = 1;
+            if (o.res && this.RES[o.res]) m *= this.RES[o.res];
+            const v = Math.max(1, Math.min(4, o.variants || 1));
+            m *= 1 + 0.45 * (v - 1);
+            if (op === 'combine' && o.images > 1) m *= 1 + 0.12 * (o.images - 1);
+            return m;
+        },
+        add(op, o) { o = o || {}; return (o.webSearch ? 10 : 0) + (o.enhance ? 3 : 0); },
+        load() { try { return JSON.parse(localStorage.getItem(TIMING_KEY) || '{}') || {}; } catch { return {}; } },
+        save(d) { try { localStorage.setItem(TIMING_KEY, JSON.stringify(d)); } catch {} },
+        key(op, id) { return op + '|' + id; },
+        samples(op, id) {
+            const s = this.load()[this.key(op, id)];
+            return Array.isArray(s) ? s.filter(n => typeof n === 'number' && n > 0) : [];
+        },
+        median(a) { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; },
+        estimate(op, id, o) {
+            const h = this.base(op, id), smp = this.samples(op, id), n = smp.length;
+            let b = h;
+            if (n) { const med = this.median(smp); b = n >= 3 ? med : (med * n + h) / (n + 1); }
+            const secs = Math.max(2, b * this.mult(op, o) + this.add(op, o));
+            let spread = 0.35;
+            if (n >= 3) spread = Math.min(0.6, Math.max(0.15, (Math.max(...smp) - Math.min(...smp)) / (2 * b)));
+            return { secs, low: secs * (1 - spread * 0.7), high: secs * (1 + spread), n, learned: n > 0 };
+        },
+        record(op, id, o, renderSecs) {
+            if (!(renderSecs > 0.5) || renderSecs > 900) return;
+            const d = this.load(), k = this.key(op, id);
+            const norm = Math.max(1, (renderSecs - this.add(op, o)) / this.mult(op, o));
+            d[k] = (Array.isArray(d[k]) ? d[k] : []).concat(Math.round(norm * 10) / 10).slice(-8);
+            this.save(d);
+        },
+        bandwidth() { const b = this.load()._bw; return typeof b === 'number' && b > 20000 ? b : 600000; }, // upload bytes/s
+        recordBandwidth(bps) {
+            if (!(bps > 20000) || bps > 1e9) return;
+            const d = this.load();
+            d._bw = d._bw ? d._bw * 0.6 + bps * 0.4 : bps;
+            this.save(d);
+        },
+        tier(s) { return s <= 16 ? 'fast' : s <= 40 ? 'medium' : 'slow'; },
+        fmt(s) {
+            s = Math.max(0, Math.round(s));
+            if (s < 60) return s ? s + 's' : '<1s';
+            const m = Math.floor(s / 60), r = s % 60;
+            return r ? m + 'm ' + r + 's' : m + ' min';
+        },
+        clock(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); },
+        range(e) {
+            if (e.secs >= 60 && !e.learned) {
+                const lo = Math.max(1, Math.floor(e.low / 60)), hi = Math.max(lo + 1, Math.ceil(e.high / 60));
+                return lo + '–' + hi + ' min';
+            }
+            return '~' + this.fmt(e.secs);
+        },
+        badge(e) {
+            const t = this.tier(e.secs);
+            return '<span class="speed ' + t + '"><svg><use href="#' + (t === 'fast' ? 'i-bolt' : 'i-clock') + '"/></svg>' + this.range(e) + '</span>';
+        }
+    };
+
+    const JOB_COPY = {
+        create:   { title: 'Creating',    send: 'Sending your prompt', msgs: ['Reading your prompt', 'Composing the scene', 'Blocking in shapes & light', 'Rendering fine detail', 'Polishing the final pixels'] },
+        edit:     { title: 'Editing',     send: 'Uploading your photo', msgs: ['Studying your photo', 'Working out what to change', 'Repainting', 'Matching light & texture', 'Polishing the final pixels'] },
+        combine:  { title: 'Blending',    send: 'Uploading your photos', msgs: ['Studying your photos', 'Matching light & perspective', 'Blending the scenes', 'Rendering fine detail', 'Polishing the final pixels'] },
+        upscale:  { title: 'Upscaling',   send: 'Uploading your image', msgs: ['Analysing detail', 'Upscaling 2×', 'Sharpening edges', 'Polishing'] },
+        bgremove: { title: 'Cutting out', send: 'Uploading your image', msgs: ['Finding the subject', 'Tracing the edges', 'Cleaning up the cut-out'] },
+    };
+
+    const TIPS = [
+        'Tap “Keep browsing” to shrink this to a pill and carry on — you\'ll get a nudge when it\'s ready.',
+        'GPT Image models are the slowest but follow long, detailed prompts best. Grok Imagine is the quickest for drafts.',
+        'Every run teaches vivMorph how fast each model really is on your connection — estimates sharpen over time.',
+        'On iPhone, tap Save then “Save Image” to put the result straight into Photos.',
+        'Painting a mask in Edit keeps everything outside it pixel-for-pixel identical.',
+        'Higher resolutions and extra variants add render time. 1K is fastest for trying ideas.',
+        'Drag across an edited result to compare it with the original.',
+        'Optimize rewrites your prompt with Mercury and shows you the result before anything changes.',
+        'Combine works best when your prompt says how the photos relate, not just what is in them.',
+        'Everything you make is kept on this device in History (top right) — nothing is stored on a server.',
+    ];
 
     class VivMorph {
         constructor() {
@@ -518,12 +769,19 @@
             this.imageModels = []; this.editModels = [];
             this.selectedTab = 'create';
             this.createAspectRatio = 'auto'; this.editAspectRatio = 'auto';
-            this.createResolution = null; this.editResolution = null;
+            this.createResolution = null;
+            this.createStyle = ''; this.createVariants = 1;
             this.editImageB64 = null;         // current Edit tab input
             this.transformedImageB64 = null;  // latest Edit result
             this.editOriginalB64 = null;      // input that produced the latest Edit result
             this.multiImages = [];            // Combine tab: [{b64, dataUrl}]
-            this.history = [];                // [{ts, prompt, model, thumb}] (full images live in IndexedDB)
+            this.results = {};                // create / combine: {b64, prompt, modelId}
+            this.history = [];                // [{ts, prompt, model, thumb, op, secs}]
+            this.job = null;
+            this.viewer = null;
+            this._sheetStack = []; this._skipPop = 0;
+            this._pickerSort = 'rec';
+            this._speedTab = 'create';
             this.DEFAULT_CREATE = 'grok-imagine-image-2-0';
             this.DEFAULT_EDIT = 'grok-imagine-image-2-0-edit';
             this.CREATE_ORDER = ['grok-imagine-image-2-0','grok-imagine-image-quality','qwen-image-3-pro','flux-2-pro','seedream-v5-pro','nano-banana-pro','grok-imagine-image','gpt-image-2'];
@@ -536,49 +794,68 @@
         show(id) { const el = this.$(id); if (el) el.classList.remove('hidden'); }
         hide(id) { const el = this.$(id); if (el) el.classList.add('hidden'); }
         esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c])); }
+        sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
         setStatus(text) {
-            const d = this.$('statusDot'), l = this.$('statusText');
-            d.classList.remove('hidden'); l.classList.remove('hidden');
+            const l = this.$('statusText');
             l.textContent = text;
+            l.style.color = 'var(--c-glow2)';
             clearTimeout(this._statusTimer);
-            this._statusTimer = setTimeout(() => { d.classList.add('hidden'); l.classList.add('hidden'); }, 4000);
+            this._statusTimer = setTimeout(() => { l.textContent = 'AI Image Studio'; l.style.color = 'var(--c-label)'; }, 3500);
         }
 
-        showError(msg) { this.$('errorMessage').textContent = msg; this.show('errorModal'); }
-        hideErrorModal() { this.hide('errorModal'); }
+        showError(msg) { this.$('errorMessage').textContent = msg; this.openSheet('errorModal'); }
 
-        showProgress(text) {
-            this.show('loadingOverlay');
-            this.$('progressText').textContent = text || 'Processing...';
-            this._progress = 8; this.$('progressBar').style.width = '8%';
-            clearInterval(this._progressTimer);
-            this._progressTimer = setInterval(() => {
-                this._progress = Math.min(90, this._progress + Math.random() * 4);
-                this.$('progressBar').style.width = this._progress + '%';
-            }, 400);
-        }
-        completeProgress() { clearInterval(this._progressTimer); this.$('progressBar').style.width = '100%'; }
-        hideProgress() { clearInterval(this._progressTimer); this.hide('loadingOverlay'); }
-
-        // b64 magic-byte sniffing for display
-        b64ToDataUrl(b64) {
-            let mime = 'image/png';
-            if (b64.startsWith('/9j/')) mime = 'image/jpeg';
-            else if (b64.startsWith('UklGR')) mime = 'image/webp';
-            return 'data:' + mime + ';base64,' + b64;
+        // Non-blocking feedback, with an optional action button.
+        toast(msg, kind = '', timeout = 4500, action) {
+            const host = this.$('toastHost');
+            const el = document.createElement('div');
+            el.className = 'toast ' + kind;
+            el.setAttribute('role', 'status');
+            el.innerHTML = '<span class="msg"></span>' + (action ? '<button class="t-act"></button>' : '') + '<button class="t-x" aria-label="Dismiss">&times;</button>';
+            el.querySelector('.msg').textContent = msg;   // textContent: never inject a server string as HTML
+            const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 200); };
+            if (action) {
+                const b = el.querySelector('.t-act');
+                b.textContent = action.label;
+                b.addEventListener('click', () => { close(); action.fn(); });
+            }
+            el.querySelector('.t-x').addEventListener('click', close);
+            host.appendChild(el);
+            while (host.children.length > 3) host.firstChild.remove();
+            setTimeout(close, timeout);
         }
 
-        async fetchJSON(url, opts, timeoutMs = 180000, _attempt = 0) {
+        b64Mime(b64) {
+            if (b64.startsWith('/9j/')) return 'image/jpeg';
+            if (b64.startsWith('UklGR')) return 'image/webp';
+            return 'image/png';
+        }
+        b64ToDataUrl(b64) { return 'data:' + this.b64Mime(b64) + ';base64,' + b64; }
+        b64ToBlob(b64) {
+            // Synchronous on purpose: navigator.share() must run inside the tap that
+            // triggered it, and an await on fetch(dataUrl) can lose that on iOS.
+            const bin = atob(b64), n = bin.length, u8 = new Uint8Array(n);
+            for (let i = 0; i < n; i++) u8[i] = bin.charCodeAt(i);
+            return new Blob([u8], { type: this.b64Mime(b64) });
+        }
+        ratioOf(ar) {
+            const m = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(ar || '');
+            return m ? Math.max(0.4, Math.min(2.5, Number(m[1]) / Number(m[2]))) : null;
+        }
+        async aspectOfB64(b64) {
+            try { const i = await this.loadImageElement(this.b64ToDataUrl(b64)); return i.naturalWidth / i.naturalHeight; } catch { return 1; }
+        }
+
+        // Plain JSON fetch for small GET calls (catalogs, styles, optimizer).
+        async fetchJSON(url, opts, timeoutMs = 60000, _attempt = 0) {
             const ctrl = new AbortController();
             const t = setTimeout(() => ctrl.abort(), timeoutMs);
             try {
                 const r = await fetch(url, { ...opts, signal: ctrl.signal });
-                // Retry only transient failures: 429 and 5xx. Every other 4xx is a real
-                // answer (bad prompt, no credit, bad key) and retrying would just burn time.
-                if ((r.status === 429 || r.status >= 500) && _attempt < 2) {
+                if ((r.status === 429 || r.status === 502 || r.status === 503) && _attempt < 2) {
                     clearTimeout(t);
-                    await new Promise(res => setTimeout(res, 1000 * Math.pow(3, _attempt)));
+                    await this.sleep(1000 * Math.pow(3, _attempt));
                     return this.fetchJSON(url, opts, timeoutMs, _attempt + 1);
                 }
                 const data = await r.json().catch(() => ({}));
@@ -592,14 +869,20 @@
         }
 
         // Turn an HTTP status into something a person can act on.
-        friendlyError(status, data) {
+        friendlyError(status, data, job) {
             const server = data && (data.error || data.message);
-            if (status === 401 || status === 403) return 'The image service rejected this request — check the API key set in Netlify.';
+            if (status === 401 || status === 403) return 'The image service rejected this request — check the Venice API key configured on the server.';
             if (status === 402) return 'This API key is out of credit. Top it up with Venice and try again.';
             if (status === 404) return 'That model is no longer offered. Pick another one.';
             if (status === 413) return 'That image is too large to send. Try a smaller one.';
             if (status === 429) return 'Too many requests at once. Wait a few seconds and try again.';
-            if (status >= 500) return 'The image service hiccuped. Try again — the second attempt usually works.';
+            if (status === 504 || status === 524) {
+                const slow = job && Timing.tier(job.est.secs) === 'slow';
+                return 'The server stopped waiting for the model (gateway timeout)' + (slow ? ' — slow models like ' + job.modelName + ' can outlast the host\'s time limit' : '') + '. Try again, or pick a faster model.';
+            }
+            if (status >= 500) return server && server !== 'Internal server error' && String(server).length < 240
+                ? 'The image service had a problem: ' + server
+                : 'The image service hiccuped. Try again — the second attempt usually works.';
             return server || ('Request failed (' + status + ')');
         }
 
@@ -607,45 +890,139 @@
 
         // ==================== INIT ====================
         async init() {
+            document.documentElement.classList.toggle('can-share', CAN_SHARE_FILES);
+            // On iPhone, Save already opens the share sheet, so a separate Share button is noise.
+            if (!CAN_SHARE_FILES || PLATFORM.ios) document.querySelectorAll('.share-only').forEach(b => b.classList.add('hidden'));
             this.setupTabs();
             this.setupEventListeners();
+            this.setupSheets();
+            this.setupMobileChrome();
             this.initMask();
             this.registerServiceWorker();
             this.setupCreateExtras();
+            this.renderMultiThumbs();
             this.loadHistory(); // async, IndexedDB - does not block the UI
             await this.fetchModels();
         }
 
         setupTabs() {
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.addEventListener('click', () => this.switchTab(btn.dataset.tab));
-            });
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => this.switchTab(btn.dataset.tab)));
         }
 
         switchTab(tab) {
+            if (this.selectedTab === tab) { this.$('main').scrollTo({ top: 0, behavior: 'smooth' }); return; }
             this.selectedTab = tab;
-            document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                b.classList.toggle('active', b.dataset.tab === tab);
+                b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
+            });
             document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + tab));
+            this.$('main').scrollTop = 0;
             if (this.mask.active && tab !== 'edit') this.setMaskActive(false);
+            if (tab === 'about') this.renderSpeedTable();
         }
 
         registerServiceWorker() {
-            // Service workers need a secure context: HTTPS in production, or localhost
-            // during development. The previous check required HTTPS outright, which
-            // silently disabled the SW (and therefore offline + resume) on localhost.
             const isLocalhost = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
             if ('serviceWorker' in navigator && (location.protocol === 'https:' || isLocalhost)) {
                 navigator.serviceWorker.register('/sw.js').catch(() => {});
             }
-            // Ask the OS not to evict the images we keep in IndexedDB under storage pressure.
-            if (navigator.storage && navigator.storage.persist) {
-                navigator.storage.persist().catch(() => {});
+            if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+        }
+
+        // Phones: hide the tab bar while the keyboard is up, grow prompts as you type.
+        setupMobileChrome() {
+            const isText = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|number|email|url)$/i.test(el.type)));
+            if (PLATFORM.mobile) {
+                document.addEventListener('focusin', e => { if (isText(e.target)) document.body.classList.add('kb-open'); });
+                document.addEventListener('focusout', () => setTimeout(() => { if (!isText(document.activeElement)) document.body.classList.remove('kb-open'); }, 60));
+            }
+            document.querySelectorAll('.prompt-area').forEach(ta => {
+                const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, Math.round(window.innerHeight * 0.4)) + 'px'; };
+                ta.addEventListener('input', grow);
+                ta._grow = grow;
+            });
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) { if (this.job) this.job.wasHidden = true; return; }
+                document.title = BASE_TITLE;
+                if (this.job) this.wakeLock(true);
+            });
+        }
+
+        // ==================== SHEETS ====================
+        // Each open sheet pushes a history entry, so the Android back button (and the
+        // iOS back swipe in a PWA) closes the sheet instead of leaving the app.
+        setupSheets() {
+            document.addEventListener('click', e => {
+                const c = e.target.closest('[data-close]');
+                if (c) this.closeSheet(c.getAttribute('data-close'));
+            });
+            window.addEventListener('popstate', () => {
+                if (this._skipPop > 0) {
+                    this._skipPop--;
+                    if (!this._skipPop) { clearTimeout(this._pushTimer); this.flushPushes(); }
+                    return;
+                }
+                const top = this._sheetStack[this._sheetStack.length - 1];
+                if (top) this.closeSheets([top], true);
+            });
+            document.addEventListener('keydown', e => {
+                if (e.key !== 'Escape') return;
+                const top = this._sheetStack[this._sheetStack.length - 1];
+                if (top) this.closeSheet(top);
+            });
+        }
+
+        openSheet(id) {
+            const el = this.$(id);
+            if (!el || this._sheetStack.includes(id)) { if (el) el.classList.remove('hidden'); return; }
+            el.classList.remove('hidden');
+            this._sheetStack.push(id);
+            this.pushSheetState(id);
+            const focusEl = el.querySelector('input[type=search]');
+            if (focusEl && !PLATFORM.mobile) setTimeout(() => focusEl.focus(), 50);
+        }
+
+        // A sheet opened while an earlier close is still travelling back through
+        // history waits for that traversal, so the two can't cancel each other out.
+        pushSheetState(id) {
+            if (this._skipPop > 0) {
+                this._pendingPush = (this._pendingPush || []).concat(id);
+                clearTimeout(this._pushTimer);
+                this._pushTimer = setTimeout(() => { this._skipPop = 0; this.flushPushes(); }, 500);
+                return;
+            }
+            try { history.pushState({ vmSheet: id }, ''); } catch {}
+        }
+        flushPushes() {
+            const ids = this._pendingPush || [];
+            this._pendingPush = [];
+            ids.forEach(id => { if (this._sheetStack.includes(id)) try { history.pushState({ vmSheet: id }, ''); } catch {} });
+        }
+
+        closeSheet(id) { this.closeSheets([id]); }
+
+        closeSheets(ids, fromPop) {
+            let n = 0;
+            ids.forEach(id => {
+                const i = this._sheetStack.lastIndexOf(id);
+                if (i < 0) return;
+                this._sheetStack.splice(i, 1);
+                n++;
+                if (id === 'jobWrap') this.onJobSheetClosed();
+                else this.hide(id);
+                if (id === 'saveSheet') this.revokeSaveUrl();
+                if (id === 'viewerSheet') this.viewer = null;
+            });
+            if (n && !fromPop) {
+                this._skipPop++;
+                try { history.go(-n); } catch { this._skipPop--; }
             }
         }
 
+        isOpen(id) { return this._sheetStack.includes(id); }
+
         // ==================== MODELS ====================
-        // Stale-while-revalidate: render instantly from the last catalog this device
-        // saw, then refresh from Venice in the background.
         async fetchModels() {
             let cached = null;
             try { cached = JSON.parse(localStorage.getItem(MODEL_CACHE_KEY) || 'null'); } catch {}
@@ -657,27 +1034,20 @@
         async refreshModels(useFallbackOnError) {
             try {
                 const [img, edit] = await Promise.all([
-                    this.fetchJSON('/.netlify/functions/list-models?type=image', { method: 'GET' }, 20000),
-                    this.fetchJSON('/.netlify/functions/list-models?type=inpaint', { method: 'GET' }, 20000)
+                    this.fetchJSON(FN + 'list-models?type=image', { method: 'GET' }, 20000),
+                    this.fetchJSON(FN + 'list-models?type=inpaint', { method: 'GET' }, 20000)
                 ]);
                 const image = img.data || [], editList = edit.data || [];
                 if (!image.length && !editList.length) throw new Error('Empty catalog');
                 this.applyCatalog(image, editList);
                 try { localStorage.setItem(MODEL_CACHE_KEY, JSON.stringify({ ts: Date.now(), image, edit: editList })); } catch {}
-                this.setStatus('Models up to date');
             } catch {
                 if (useFallbackOnError) this.applyCatalog(this.fallbackImageModels(), this.fallbackEditModels());
             }
         }
 
-        // Venice tags each catalog row with `type`. Create gets only text-to-image
-        // ("image") models; Edit/Combine get only image-edit ("inpaint") models, and
-        // anything that also appears in the generation catalog is dropped so a
-        // text-to-image model can never land in the edit picker.
         applyCatalog(imageRaw, editRaw) {
             const valid = m => m && m.id && m.model_spec;
-            // Strict type match, unless that would empty the list (guards against a
-            // catalog that stops sending `type`, rather than hiding every model).
             const ofType = (list, type) => {
                 const all = list.filter(valid), typed = all.filter(m => !m.type || m.type === type);
                 return typed.length ? typed : all;
@@ -712,12 +1082,19 @@
         }
 
         combineCapable() { return this.editModels.filter(m => m.model_spec.constraints && m.model_spec.constraints.combineImages === true); }
+        catalogFor(tab) { return tab === 'create' ? this.imageModels : tab === 'combine' ? this.combineCapable() : this.editModels; }
 
-        // Venice names some edit models exactly like their text-to-image sibling
-        // (grok-imagine-image-2-0-edit is "Grok Imagine 2.0"), so label them clearly.
+        // Venice names some edit models exactly like their text-to-image sibling, so label them clearly.
         modelName(m, tab) {
             const n = (m.model_spec && m.model_spec.name) || m.id;
             return tab !== 'create' && !/edit/i.test(n) ? n + ' Edit' : n;
+        }
+        modelNameById(id) {
+            const m = this.imageModels.find(x => x.id === id) || this.editModels.find(x => x.id === id);
+            if (m) return this.modelName(m, this.imageModels.includes(m) ? 'create' : 'edit');
+            if (id === 'upscale') return 'Upscaler';
+            if (id === 'bgremove') return 'Background remover';
+            return id || '';
         }
 
         sortModels(models, defaultId, order) {
@@ -750,6 +1127,17 @@
         }
 
         modelFor(tab) { return tab === 'create' ? this.createModel : tab === 'edit' ? this.editModel : this.combineModel; }
+        opFor(tab) { return tab === 'create' ? 'create' : tab === 'combine' ? 'combine' : 'edit'; }
+
+        estOpts(tab) {
+            if (tab === 'create') return {
+                res: this.createResolution, variants: this.createVariants,
+                webSearch: !!(this.$('createWebSearch') && this.$('createWebSearch').checked),
+                enhance: !!(this.$('createEnhance') && this.$('createEnhance').checked)
+            };
+            if (tab === 'combine') return { images: Math.max(1, this.multiImages.length) };
+            return {};
+        }
 
         updateAllModelUI() {
             ['create','edit','combine'].forEach(tab => {
@@ -757,21 +1145,44 @@
                 if (!m) {
                     this.$(tab + 'ModelName').textContent = 'No models available';
                     this.$(tab + 'ModelPrice').textContent = '';
+                    this.$(tab + 'ModelSpeed').innerHTML = '';
                     return;
                 }
                 this.$(tab + 'ModelName').textContent = this.modelName(m, tab);
-                this.$(tab + 'ModelPrice').textContent = this.modelPriceLabel(m.model_spec) + ' per image';
+                this.paintModelIcon(this.$(tab + 'ModelIcon'), m, tab);
+                this.$(tab + 'ModelPrice').textContent = this.modelPriceLabel(m.model_spec) + ' / image';
             });
             this.updateAspectChips('create', this.createModel);
             this.updateAspectChips('edit', this.editModel);
             this.updateResChips('create', this.createModel);
-            this.updateResChips('edit', this.editModel);
             this.updateCharLimits();
+            this.updateEtas();
+            if (this.selectedTab === 'about') this.renderSpeedTable();
         }
 
-        updateCharLimits() {
-            ['create','edit','combine'].forEach(tab => this.updateCharCount(tab));
+        // A small coloured monogram per model, hue derived from its id.
+        paintModelIcon(el, m, tab) {
+            if (!el) return;
+            const name = this.modelName(m, tab);
+            let h = 0;
+            for (const ch of m.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+            const hue = h % 360;
+            el.textContent = (name.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
+            el.style.background = 'linear-gradient(135deg, hsl(' + hue + ' 85% 64%), hsl(' + ((hue + 50) % 360) + ' 70% 46%))';
         }
+
+        // The model pill and the line under the main button both show how long to expect.
+        updateEtas() { ['create', 'edit', 'combine'].forEach(t => this.updateEta(t)); }
+        updateEta(tab) {
+            const m = this.modelFor(tab), line = this.$(tab + 'Eta'), pill = this.$(tab + 'ModelSpeed');
+            if (!m) { if (line) line.textContent = ''; return; }
+            const e = Timing.estimate(this.opFor(tab), m.id, this.estOpts(tab));
+            if (pill) pill.innerHTML = Timing.badge(e);
+            if (line) line.textContent = (e.learned ? 'Usually ' : 'Typically ') + Timing.range(e).replace('~', '') +
+                (e.learned ? ' on this device' : '') + ' · ' + this.modelName(m, tab);
+        }
+
+        updateCharLimits() { ['create','edit','combine'].forEach(tab => this.updateCharCount(tab)); }
         updateCharCount(tab) {
             const m = this.modelFor(tab);
             const limit = (m && m.model_spec.constraints && m.model_spec.constraints.promptCharacterLimit) || 7500;
@@ -782,53 +1193,90 @@
 
         // ==================== MODEL PICKER ====================
         openModelPicker(tab) {
-            const catalog = tab === 'create' ? this.imageModels : tab === 'combine' ? this.combineCapable() : this.editModels;
-            const current = this.modelFor(tab);
-            const list = this.sortModels(catalog, tab === 'create' ? this.DEFAULT_CREATE : this.DEFAULT_EDIT, tab === 'create' ? this.CREATE_ORDER : this.EDIT_ORDER);
             this._pickerTab = tab;
-            this.$('modelModalTitle').textContent = tab === 'create' ? 'Text-to-image models' : tab === 'combine' ? 'Combine-capable edit models' : 'Image edit models';
+            this.$('modelSheetTitle').textContent = tab === 'create' ? 'Text-to-image models' : tab === 'combine' ? 'Combine-capable models' : 'Image edit models';
+            this.$('modelFilter').value = '';
+            this.renderModelList();
+            this.openSheet('modelSheet');
+        }
+
+        renderModelList() {
+            const tab = this._pickerTab;
+            const op = this.opFor(tab), opts = this.estOpts(tab);
+            const current = this.modelFor(tab);
+            let list = this.sortModels(this.catalogFor(tab), tab === 'create' ? this.DEFAULT_CREATE : this.DEFAULT_EDIT, tab === 'create' ? this.CREATE_ORDER : this.EDIT_ORDER)
+                .map(m => ({ m, e: Timing.estimate(op, m.id, opts), p: this.modelPrice(m.model_spec) }));
+            if (this._pickerSort === 'fast') list.sort((a, b) => a.e.secs - b.e.secs);
+            if (this._pickerSort === 'cheap') list.sort((a, b) => a.p - b.p);
+            document.querySelectorAll('#modelSort [data-sort]').forEach(b => b.classList.toggle('on', b.dataset.sort === this._pickerSort));
+            const maxS = Math.max(1, ...list.map(x => x.e.secs));
             const c = this.$('modelList');
             if (!list.length) {
-                c.innerHTML = '<p class="text-xs text-center py-8" style="color:var(--c-dim);">No models available right now. Check your connection and try again.</p>';
-            } else c.innerHTML = list.map(m => {
+                c.innerHTML = '<p class="text-[13px] text-center py-8" style="color:var(--c-dim);">No models available right now. Check your connection and try again.</p>';
+                return;
+            }
+            c.innerHTML = list.map(({ m, e, p }) => {
                 const s = m.model_spec, active = current && m.id === current.id, off = s.offline;
-                const price = this.modelPrice(s);
-                const priceColor = price <= 0.05 ? 'var(--c-glow2)' : price <= 0.10 ? '#b7791f' : '#d9480f';
+                const priceColor = p <= 0.05 ? 'var(--c-glow2)' : p <= 0.10 ? 'var(--c-amber)' : 'var(--c-danger)';
                 const name = this.esc(this.modelName(m, tab));
-                return `<button class="model-card ${active ? 'selected' : ''}" data-model-id="${this.esc(m.id)}" ${off ? 'disabled style="opacity:0.4;cursor:not-allowed"' : ''} aria-label="Select model ${name}">
-                    <div class="flex items-center justify-between">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <div class="w-2 h-2 rounded-full shrink-0" style="background:${active ? 'var(--c-glow)' : 'var(--c-surface3)'}"></div>
-                            <span class="text-[13px] font-semibold truncate">${name}</span>
-                        </div>
-                        <span class="text-[11px] font-mono font-semibold shrink-0" style="color:${priceColor}">${this.modelPriceLabel(s)}</span>
+                const w = Math.round(Math.sqrt(e.secs / maxS) * 100);
+                return `<button class="model-card ${active ? 'selected' : ''}" data-model-id="${this.esc(m.id)}" ${off ? 'disabled style="opacity:0.4;cursor:not-allowed"' : ''} aria-label="Select ${name}, ${Timing.range(e)}">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[14px] font-semibold truncate">${name}</span>
+                        <span class="text-[12px] font-mono font-semibold shrink-0" style="color:${priceColor}">${this.modelPriceLabel(s)}</span>
                     </div>
                     <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                        ${Timing.badge(e)}
+                        ${e.learned ? '<span class="chip-mono">your avg · ' + e.n + ' run' + (e.n > 1 ? 's' : '') + '</span>' : ''}
                         <span class="chip-mono">${this.esc(m.id)}</span>
-                        <span class="chip-mono">${this.esc(s.privacy || 'n/a')}</span>
                         <span class="chip-mono">${((s.constraints && s.constraints.promptCharacterLimit) || 0).toLocaleString()} chars</span>
-                        ${s.constraints && s.constraints.combineImages && tab === 'combine' ? '<span class="chip-mono">combine</span>' : ''}
                         ${off ? '<span class="chip-mono">offline</span>' : ''}
                     </div>
+                    <div class="mc-bar"><i class="${Timing.tier(e.secs)}" style="width:${w}%"></i></div>
                 </button>`;
             }).join('');
-            this.$('modelFilter').value = '';
-            this.show('modelModal');
+            this.filterModelList();
+        }
+
+        filterModelList() {
+            const q = this.$('modelFilter').value.toLowerCase().trim();
+            this.$('modelList').querySelectorAll('.model-card').forEach(card => {
+                card.style.display = !q || card.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
         }
 
         selectModel(modelId) {
             const tab = this._pickerTab;
-            const catalog = tab === 'create' ? this.imageModels : tab === 'combine' ? this.combineCapable() : this.editModels;
-            const model = catalog.find(m => m.id === modelId);
+            const model = this.catalogFor(tab).find(m => m.id === modelId);
             if (!model) return;
             if (tab === 'create') this.createModel = model; else if (tab === 'edit') this.editModel = model; else this.combineModel = model;
             try { localStorage.setItem('vivmorph_' + tab + '_model', model.id); } catch {}
             this.updateAllModelUI();
-            this.closeModelModal();
-            this.setStatus(this.modelName(model, tab) + ' selected');
+            this.closeSheet('modelSheet');
+            const e = Timing.estimate(this.opFor(tab), model.id, this.estOpts(tab));
+            this.setStatus(this.modelName(model, tab) + ' · ' + Timing.range(e));
+            if (Timing.tier(e.secs) === 'slow') this.toast(this.modelName(model, tab) + ' is a slow, high-fidelity model — expect ' + Timing.range(e) + ' per image.', 'warn', 4500);
         }
 
-        closeModelModal() { this.hide('modelModal'); }
+        // Guide tab: every model's typical time, side by side.
+        renderSpeedTable() {
+            const tab = this._speedTab;
+            const op = tab === 'create' ? 'create' : 'edit';
+            const list = this.catalogFor(tab).filter(m => !m.model_spec.offline)
+                .map(m => ({ m, e: Timing.estimate(op, m.id, {}) }))
+                .sort((a, b) => a.e.secs - b.e.secs);
+            const maxS = Math.max(1, ...list.map(x => x.e.secs));
+            const current = this.modelFor(tab);
+            const learned = list.filter(x => x.e.learned).length;
+            this.$('speedSource').textContent = learned ? learned + ' measured on this device' : 'typical times';
+            document.querySelectorAll('#speedTabs [data-speed-tab]').forEach(b => b.classList.toggle('on', b.dataset.speedTab === tab));
+            this.$('speedTable').innerHTML = list.length ? list.map(({ m, e }) =>
+                `<div class="speed-row ${current && current.id === m.id ? 'me' : ''}">
+                    <span class="nm">${this.esc(this.modelName(m, tab))}${e.learned ? ' <span class="chip-mono">you</span>' : ''}</span>
+                    <span class="bar"><i class="${Timing.tier(e.secs)}" style="width:${Math.round(Math.sqrt(e.secs / maxS) * 100)}%"></i></span>
+                    <span class="t">${Timing.range(e)}</span>
+                </div>`).join('') : '<p class="text-[12px]">Loading the model catalog…</p>';
+        }
 
         // ==================== CHIPS ====================
         renderChips(container, items, selected, onPick, fmt) {
@@ -848,35 +1296,33 @@
         }
 
         updateResChips(tab, model) {
-            const section = this.$(tab + 'ResSection'), key = tab === 'create' ? 'createResolution' : 'editResolution';
+            const section = this.$(tab + 'ResSection');
             const res = model && model.model_spec.pricing && model.model_spec.pricing.resolutions;
             const keys = res ? Object.keys(res) : [];
-            if (!keys.length) {
-                section.classList.add('hidden');
-                this[key] = null;
-                return;
-            }
+            if (!keys.length) { section.classList.add('hidden'); this.createResolution = null; return; }
             section.classList.remove('hidden');
-            if (!this[key] || !keys.includes(this[key])) this[key] = ['4K','2K','1K'].find(k => keys.includes(k)) || keys[keys.length - 1];
-            this.renderChips(tab + 'ResChips', keys, this[key], v => {
-                this[key] = v;
+            if (!this.createResolution || !keys.includes(this.createResolution)) this.createResolution = ['1K','2K','4K'].find(k => keys.includes(k)) || keys[0];
+            const fmt = k => {
+                const usd = res[k] && res[k].usd;
+                return typeof usd === 'number' ? k + ' · $' + usd.toFixed(2) : k;
+            };
+            this.renderChips(tab + 'ResChips', keys, this.createResolution, v => {
+                this.createResolution = v;
                 this.updateResChips(tab, model);
-            });
+                this.updateEta('create');
+            }, fmt);
         }
 
         // ==================== FILE HANDLING ====================
-        isHeicFile(file) {
-            return /image\/hei[cf]|\.hei[cf]$/i.test((file.type || '') + ' ' + (file.name || ''));
-        }
+        isHeicFile(file) { return /image\/hei[cf]|\.hei[cf]$/i.test((file.type || '') + ' ' + (file.name || '')); }
 
         validateImageFile(file) {
-            if (!(file.type || '').startsWith('image/') && !this.isHeicFile(file)) { this.setStatus('Not an image file'); return false; }
-            if (file.size > 25 * 1024 * 1024) { this.setStatus('Image exceeds 25MB limit'); return false; }
+            if (!(file.type || '').startsWith('image/') && !this.isHeicFile(file)) { this.toast('That file isn\'t an image.', 'warn'); return false; }
+            if (file.size > 25 * 1024 * 1024) { this.toast('That image is over the 25 MB limit.', 'warn'); return false; }
             return true;
         }
 
-        // Decode via an object URL (no giant base64 FileReader string), downscale to
-        // maxDim and re-encode as JPEG to keep API payloads small.
+        // Decode via an object URL, downscale to maxDim and re-encode as JPEG to keep payloads small.
         async fileToBase64(file, maxDim = 2048) {
             if (this.isHeicFile(file)) {
                 await this.loadScript(HEIC_LIB); // ~1MB, only fetched when a HEIC is picked
@@ -926,17 +1372,14 @@
         async handleEditUpload(file) {
             if (!file || !this.validateImageFile(file)) return;
             try {
-                this.setStatus('Loading image...');
+                this.setStatus('Loading photo…');
                 this.setEditImage(await this.fileToBase64(file));
-                this.setStatus('Image loaded');
+                this.setStatus('Photo ready');
             } catch (e) {
-                this.showError('Could not load image: ' + e.message);
+                this.showError('Could not load that image: ' + e.message);
             }
         }
 
-        // Single entry point for putting a photo into the Edit tab (upload, Create,
-        // Combine, history, iterate). The mask canvas is sized from the image's
-        // natural size on load, so it works even while the tab is hidden.
         setEditImage(b64) {
             this.editImageB64 = b64;
             this.resetMask();
@@ -949,13 +1392,13 @@
         // ==================== COMBINE: multi images ====================
         async handleCombineUpload(files) {
             for (const file of files) {
-                if (this.multiImages.length >= 3) { this.setStatus('Max 3 images'); break; }
+                if (this.multiImages.length >= 3) { this.toast('Combine takes up to 3 photos.', 'warn'); break; }
                 if (!this.validateImageFile(file)) continue;
                 try {
                     const b64 = await this.fileToBase64(file);
                     this.multiImages.push({ b64, dataUrl: this.b64ToDataUrl(b64) });
                     this.renderMultiThumbs();
-                } catch (e) { this.setStatus('Could not load ' + file.name); }
+                } catch (e) { this.toast('Could not load ' + (file.name || 'that photo'), 'error'); }
             }
         }
 
@@ -965,12 +1408,14 @@
         }
 
         renderMultiThumbs() {
-            const c = this.$('combineThumbs');
-            c.innerHTML = this.multiImages.map((item, i) => `
-                <div class="relative">
-                    <img src="${item.dataUrl}" class="w-16 h-16 object-cover rounded-xl border" style="border-color: var(--c-border);" alt="Combine image ${i+1}">
-                    <button class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full text-[11px] flex items-center justify-center" style="background:#ef4444;color:#fff;" data-remove="${i}" aria-label="Remove image ${i+1}">&times;</button>
-                </div>`).join('');
+            const n = this.multiImages.length;
+            let html = this.multiImages.map((m, i) =>
+                `<div class="slot"><img src="${m.dataUrl}" alt="Photo ${i + 1}"><span class="slot-n">${i + 1}</span><button class="slot-x" data-remove="${i}" aria-label="Remove photo ${i + 1}">&times;</button></div>`).join('');
+            if (n < 3) html += `<button class="slot add" data-add="1" aria-label="Add photo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>${n ? 'Add another' : 'Add photo'}</button>`;
+            for (let i = n + 1; i < 3; i++) html += '<div class="slot empty"></div>';
+            this.$('combineSlots').innerHTML = html;
+            this.$('combineCountLabel').textContent = n + ' / 3';
+            this.updateEta('combine');
         }
 
         // ==================== MASK (Edit tab) ====================
@@ -978,8 +1423,6 @@
             const canvas = this.$('editMaskCanvas');
             this.mask.canvas = canvas;
             this.mask.ctx = canvas.getContext('2d');
-            // Match the canvas's pixel grid to the photo itself; CSS stretches it over
-            // the rendered image, so resizes/rotations never misalign or wipe the mask.
             this.$('editPreviewImg').addEventListener('load', e => {
                 canvas.width = e.target.naturalWidth;
                 canvas.height = e.target.naturalHeight;
@@ -1011,13 +1454,14 @@
         setMaskActive(on) {
             this.mask.active = on;
             this.mask.canvas.classList.toggle('painting', on);
+            this.$('editStage').classList.toggle('painting', on);
             this.$('editMaskTools').classList.toggle('hidden', !on);
             this.$('editMaskBtnLabel').textContent = on ? 'Done painting' : 'Paint mask';
             if (on) this.setStatus('Paint over the area to change');
         }
 
         toggleMask() {
-            if (!this.editImageB64) { this.setStatus('Load an image first'); return; }
+            if (!this.editImageB64) { this.toast('Choose a photo first.', 'warn'); return; }
             this.setMaskActive(!this.mask.active);
         }
 
@@ -1025,7 +1469,6 @@
             this.mask.tool = tool;
             this.$('editMaskBrush').classList.toggle('active', tool === 'brush');
             this.$('editMaskEraser').classList.toggle('active', tool === 'eraser');
-            this.mask.canvas.classList.toggle('eraser', tool === 'eraser');
         }
 
         clearMask() {
@@ -1046,8 +1489,6 @@
             const scale = canvas.width / rect.width; // brush size is in on-screen pixels
             const p = { x: (e.clientX - rect.left) * scale, y: (e.clientY - rect.top) * (canvas.height / rect.height) };
             ctx.globalCompositeOperation = this.mask.tool === 'eraser' ? 'destination-out' : 'source-over';
-            // Opaque ink; the canvas's CSS opacity makes it a translucent overlay, so
-            // overlapping strokes don't build up darker.
             ctx.fillStyle = ctx.strokeStyle = '#ff5a4e';
             ctx.lineCap = ctx.lineJoin = 'round';
             ctx.lineWidth = this.mask.size * 2 * scale;
@@ -1063,7 +1504,6 @@
             this.mask.last = p;
         }
 
-        // Fraction of the photo covered by the mask, sampled on a small copy.
         maskCoverage() {
             const { canvas } = this.mask;
             if (!canvas.width || !this.editImageB64) return 0;
@@ -1083,19 +1523,14 @@
         }
 
         // Venice's /image/edit has no mask input, so masked edits run on the whole
-        // photo and the result is blended back through a feathered copy of the mask:
-        // painted pixels come from the edit, everything else stays original.
+        // photo and the result is blended back through a feathered copy of the mask.
         async compositeWithMask(origB64, resultB64, maskCanvas) {
             const [o, r] = await Promise.all([
                 this.loadImageElement(this.b64ToDataUrl(origB64)),
                 this.loadImageElement(this.b64ToDataUrl(resultB64))
             ]);
             const W = o.naturalWidth, H = o.naturalHeight;
-            // If the model reframed the shot, pixels can't be lined up - keep the full edit.
             if (Math.abs(r.naturalWidth / r.naturalHeight - W / H) > 0.03 * (W / H)) return null;
-
-            // Soft edge: blur by down/up-sampling (works everywhere, unlike ctx.filter on
-            // older iOS), then lay the hard mask on top so painted pixels stay fully replaced.
             const feather = Math.max(4, Math.round(Math.max(W, H) / 120));
             const small = this.canvasOf(Math.max(1, Math.round(W / feather)), Math.max(1, Math.round(H / feather)));
             const sctx = small.getContext('2d');
@@ -1105,7 +1540,6 @@
             mctx.imageSmoothingQuality = 'high';
             mctx.drawImage(small, 0, 0, W, H);
             mctx.drawImage(maskCanvas, 0, 0, W, H);
-
             const out = this.canvasOf(W, H), octx = out.getContext('2d');
             octx.imageSmoothingQuality = 'high';
             octx.drawImage(r, 0, 0, W, H);
@@ -1116,256 +1550,698 @@
             return out.toDataURL('image/png').split(',')[1];
         }
 
-        // ==================== ACTIONS ====================
-        // Non-blocking feedback. Falls back to the status line if the host is missing.
-        toast(msg, kind = '', timeout = 5000) {
-            const host = this.$('toastHost');
-            if (!host) { this.setStatus(msg); return; }
-            const el = document.createElement('div');
-            el.className = 'toast ' + kind;
-            el.innerHTML = '<span class="msg"></span><button aria-label="Dismiss">&times;</button>';
-            el.querySelector('.msg').textContent = msg;   // textContent: never inject a server string as HTML
-            el.querySelector('button').addEventListener('click', () => el.remove());
-            host.appendChild(el);
-            setTimeout(() => {
-                el.classList.add('out');
-                setTimeout(() => el.remove(), 200);
-            }, timeout);
+        // ==================== JOBS + WAITING SCREEN ====================
+        // One request at a time. XMLHttpRequest (not fetch) so upload progress is real;
+        // render progress follows the model's expected time, then each phase is ticked
+        // off as it actually happens.
+        async runJob(spec) {
+            if (this.job) {
+                this.openJobSheet();
+                this.toast('One image at a time — this one is still rendering.', 'warn', 3000);
+                return null;
+            }
+            if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+            const body = JSON.stringify(spec.payload);
+            const est = Timing.estimate(spec.op, spec.modelId, spec.est);
+            const job = this.job = {
+                ...spec, opts: spec.est || {}, body, bytes: body.length, est,
+                uploadEst: Math.max(0.4, body.length / Timing.bandwidth()),
+                timeoutMs: Math.round(Math.min(420, Math.max(150, est.high * 3 + 60)) * 1000),
+                t0: performance.now(), attempt: 1, shown: 0, msgIdx: -2, noteShown: false,
+                tipIdx: Math.floor(Math.random() * TIPS.length), tipAt: 0,
+                upFrac: 0, downFrac: 0, sentAt: 0, uploadDoneAt: 0, headersAt: 0, loadedAt: 0,
+                finishing: false, finFrac: 0, done: false, wasHidden: document.hidden, cancelled: false
+            };
+            this.mountJob(job);
+            this.setBusy(true);
+            this.wakeLock(true);
+            clearInterval(this._jobTimer);
+            this._jobTimer = setInterval(() => this.tickJob(), 200);
+            this.tickJob();
+            try {
+                const data = await this.sendJob(job);
+                job.loadedAt = performance.now();
+                job.finishing = true; job.finFrac = 0.25;
+                this.setJobMsg(job.finishMsg || 'Saving to this device');
+                const renderSecs = (job.headersAt - job.uploadDoneAt) / 1000;
+                const upSecs = (job.uploadDoneAt - job.sentAt) / 1000;
+                const out = await spec.onResult(data, job);
+                Timing.record(spec.op, spec.modelId, spec.est, renderSecs);
+                if (job.gotUploadEvent && job.bytes > 150000 && upSecs > 0.15) Timing.recordBandwidth(job.bytes / upSecs);
+                job.totalSecs = (performance.now() - job.t0) / 1000;
+                job.renderSecs = renderSecs;
+                await this.completeJob(job, out);
+                return out;
+            } catch (e) {
+                this.teardownJob(true);
+                if (e && e.cancelled) { this.toast('Cancelled.', '', 2500); return null; }
+                let msg = (e && e.message) || 'Something went wrong.';
+                if (e && e.network && job.wasHidden && PLATFORM.mobile) {
+                    msg = 'The connection dropped while vivMorph was in the background — phones pause web requests in apps you switch away from. Keep vivMorph open while it renders, then try again.';
+                }
+                this.showError(msg);
+                return null;
+            }
         }
 
-        // ==================== CREATE: style presets + advanced options ====================
+        async sendJob(job) {
+            for (;;) {
+                job.attemptT0 = performance.now();
+                job.upFrac = 0; job.downFrac = 0; job.uploadDoneAt = 0; job.headersAt = 0; job.gotUploadEvent = false;
+                const { status, data } = await this.xhrJob(job);
+                if (status >= 200 && status < 300) return data;
+                // Retry only fast, clearly-transient failures. A slow failure may already
+                // have been rendered (and billed) upstream, so it is never repeated silently.
+                const quick = performance.now() - job.attemptT0 < 20000;
+                if ((status === 429 || status === 502 || status === 503) && quick && job.attempt < 3 && !job.cancelled) {
+                    job.attempt++;
+                    this.setJobNote('The image service is busy — retrying automatically (attempt ' + job.attempt + ' of 3).', '');
+                    await this.sleep(1500 * (job.attempt - 1));
+                    if (job.cancelled) throw Object.assign(new Error('Cancelled'), { cancelled: true });
+                    continue;
+                }
+                throw new Error(this.friendlyError(status, data, job));
+            }
+        }
+
+        xhrJob(job) {
+            return new Promise((resolve, reject) => {
+                const x = new XMLHttpRequest();
+                job.xhr = x;
+                x.open('POST', job.url, true);
+                x.setRequestHeader('Content-Type', 'application/json');
+                x.timeout = job.timeoutMs;
+                x.upload.onprogress = e => { job.gotUploadEvent = true; if (e.lengthComputable && e.total) job.upFrac = e.loaded / e.total; };
+                x.upload.onload = () => { job.gotUploadEvent = true; job.upFrac = 1; if (!job.uploadDoneAt) job.uploadDoneAt = performance.now(); };
+                x.onreadystatechange = () => {
+                    if (x.readyState >= 2 && !job.headersAt) {
+                        job.headersAt = performance.now();
+                        if (!job.uploadDoneAt) job.uploadDoneAt = Math.min(job.headersAt, job.sentAt + job.uploadEst * 1000);
+                    }
+                };
+                x.onprogress = e => { if (e.lengthComputable && e.total) job.downFrac = e.loaded / e.total; };
+                x.onload = () => {
+                    let data = {};
+                    try { data = JSON.parse(x.responseText || '{}'); } catch {}
+                    resolve({ status: x.status, data });
+                };
+                x.onerror = () => reject(Object.assign(new Error("Can't reach the image service — check you're online and try again."), { network: true }));
+                x.ontimeout = () => reject(new Error('No answer after ' + Timing.fmt(job.timeoutMs / 1000) + ', so it was stopped. The model may be overloaded — try again, or pick a faster model.'));
+                x.onabort = () => reject(Object.assign(new Error('Cancelled'), { cancelled: true }));
+                job.sentAt = performance.now();
+                x.send(job.body);
+            });
+        }
+
+        cancelJob() {
+            const job = this.job;
+            if (!job) return;
+            job.cancelled = true;
+            try { job.xhr && job.xhr.abort(); } catch {}
+        }
+
+        mountJob(job) {
+            this.$('toastHost').innerHTML = ''; // the waiting screen says it all
+            const copy = JOB_COPY[job.op] || JOB_COPY.create;
+            job.copy = copy;
+            this.$('jobTitle').textContent = copy.title;
+            this.$('jobSub').textContent = job.modelName;
+            const chips = [];
+            if (job.opts.res) chips.push(job.opts.res);
+            if (job.aspectLabel) chips.push(job.aspectLabel);
+            if (job.opts.variants > 1) chips.push(job.opts.variants + ' variants');
+            if (job.opts.images > 1) chips.push(job.opts.images + ' photos');
+            if (job.bytes > 200000) chips.push((job.bytes / 1048576).toFixed(1) + ' MB upload');
+            this.$('jobModelChips').innerHTML = Timing.badge(job.est) + chips.map(c => '<span class="chip-mono">' + this.esc(c) + '</span>').join('');
+            const stage = this.$('jobStage');
+            stage.classList.remove('done');
+            stage.style.setProperty('--ar', String(job.aspect || 1));
+            const photo = this.$('jobPhoto');
+            if (job.preview) { photo.src = job.preview; photo.classList.remove('hidden'); }
+            else { photo.removeAttribute('src'); photo.classList.add('hidden'); }
+            const pr = this.$('jobPrompt');
+            if (job.prompt) { pr.textContent = '“' + job.prompt + '”'; pr.classList.remove('hidden'); } else pr.classList.add('hidden');
+            this.hide('jobNote');
+            this.$('jobPanel').classList.remove('leaving');
+            this.$('jobCancelBtn').disabled = false;
+            this.renderJobSpeed(job);
+            this.showTip(job, 0);
+            this.$('jobRemain').textContent = 'estimating…';
+            this.openJobSheet();
+        }
+
+        // Typical times of this tab's models, with the running one highlighted.
+        renderJobSpeed(job) {
+            const card = this.$('jobSpeedCard');
+            if (!job.catalog || job.catalog.length < 2) { card.classList.add('hidden'); return; }
+            const all = job.catalog.filter(m => !m.model_spec.offline)
+                .map(m => ({ m, e: m.id === job.modelId ? job.est : Timing.estimate(job.op, m.id, job.opts) }))
+                .sort((a, b) => a.e.secs - b.e.secs);
+            const pick = new Set([job.modelId, all[0] && all[0].m.id, all[all.length - 1] && all[all.length - 1].m.id, all[Math.floor(all.length / 2)] && all[Math.floor(all.length / 2)].m.id]);
+            const rows = all.filter(x => pick.has(x.m.id)).slice(0, 4);
+            const maxS = Math.max(1, ...rows.map(x => x.e.secs));
+            const tab = job.op === 'create' ? 'create' : 'edit';
+            this.$('jobSpeed').innerHTML = rows.map(({ m, e }) =>
+                `<div class="speed-row ${m.id === job.modelId ? 'me' : ''}"><span class="nm">${this.esc(this.modelName(m, tab))}</span><span class="bar"><i class="${Timing.tier(e.secs)}" style="width:${Math.round(Math.sqrt(e.secs / maxS) * 100)}%"></i></span><span class="t">${Timing.range(e)}</span></div>`).join('');
+            this.$('jobSpeedSrc').textContent = job.est.learned ? 'yours: avg of ' + job.est.n + ' run' + (job.est.n > 1 ? 's' : '') : 'same settings';
+            card.classList.remove('hidden');
+        }
+
+        showTip(job, step) {
+            job.tipIdx = (job.tipIdx + step + TIPS.length) % TIPS.length;
+            job.tipAt = performance.now();
+            const span = this.$('jobTip').querySelector('span');
+            const fresh = document.createElement('span');
+            fresh.textContent = TIPS[job.tipIdx];
+            span.replaceWith(fresh);
+        }
+
+        setJobMsg(text) {
+            const el = this.$('jobMsg');
+            if (el.textContent === text) return;
+            el.textContent = text;
+            el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap');
+        }
+
+        setJobNote(text, kind) {
+            const n = this.$('jobNote');
+            n.textContent = text;
+            n.className = 'job-note' + (kind ? ' ' + kind : '');
+        }
+
+        tickJob() {
+            const job = this.job;
+            if (!job) return;
+            const now = performance.now();
+            const elapsed = (now - job.t0) / 1000;
+            // Some browsers never report upload progress: assume it finished on schedule.
+            if (!job.uploadDoneAt && job.sentAt && !job.gotUploadEvent && now - job.sentAt > job.uploadEst * 1000 + 600) {
+                job.uploadDoneAt = job.sentAt + job.uploadEst * 1000;
+            }
+            const up = job.uploadDoneAt ? 1 : job.gotUploadEvent ? job.upFrac : Math.min(0.95, job.sentAt ? (now - job.sentAt) / (job.uploadEst * 1000) : 0);
+            const E = job.est.secs;
+            const rt = job.uploadDoneAt ? (Math.min(now, job.headersAt || now) - job.uploadDoneAt) / 1000 : 0;
+            let r = 0;
+            if (job.headersAt) r = 1;
+            else if (job.uploadDoneAt) r = rt <= E ? 0.9 * (1 - Math.pow(1 - rt / E, 1.3)) : 0.9 + 0.08 * (1 - Math.exp(-(rt - E) / (0.6 * E)));
+            const down = job.loadedAt ? 1 : job.headersAt ? Math.max(0.3, job.downFrac) : 0;
+            const fin = job.done ? 1 : job.finishing ? job.finFrac : 0;
+            let p = job.done ? 100 : Math.min(99, 5 * up + 87 * r + 4 * down + 4 * fin);
+            job.shown = Math.max(job.shown, p);
+            const pct = Math.floor(job.shown);
+
+            // Time left
+            let remainText, over = false;
+            if (job.done) remainText = 'Done in ' + Timing.fmt(job.totalSecs || elapsed);
+            else if (job.finishing) remainText = 'Finishing…';
+            else if (job.headersAt) remainText = 'Downloading…';
+            else if (!job.uploadDoneAt) remainText = 'Uploading ' + Math.round(up * 100) + '% · ~' + Timing.fmt((1 - up) * job.uploadEst + E) + ' left';
+            else if (rt < E - 1) remainText = '~' + Timing.fmt(E - rt) + ' left';
+            else if (rt < E * 1.25) remainText = 'Any moment now…';
+            else { over = true; remainText = Timing.fmt(rt - E) + ' over estimate'; }
+
+            if (over && !job.noteShown) {
+                job.noteShown = true;
+                this.setJobNote(Timing.tier(E) === 'slow'
+                    ? job.modelName + ' is a slow, high-fidelity model and busy periods can stretch it to 2–3 minutes. It\'s still working — tap Keep browsing if you like.'
+                    : 'Taking longer than usual — the model may be busy right now. It\'s still working; you can keep browsing meanwhile.', 'info');
+            }
+
+            // Stage message
+            if (!job.finishing && !job.done) {
+                const msgs = job.copy.msgs;
+                let key, text;
+                if (job.headersAt) { key = 99; text = 'Downloading the result'; }
+                else if (!job.uploadDoneAt) { key = -1; text = job.copy.send; }
+                else { key = Math.min(msgs.length - 1, Math.floor((r / 0.9) * msgs.length)); text = msgs[key]; }
+                if (key !== job.msgIdx) { job.msgIdx = key; this.setJobMsg(text); }
+            }
+
+            // DOM
+            this.$('jobPct').innerHTML = pct + '<small>%</small>';
+            this.$('jobBar').style.width = job.shown + '%';
+            this.$('jobReveal').style.setProperty('--p', job.shown + '%');
+            this.$('jobTrack').setAttribute('aria-valuenow', String(pct));
+            this.$('jobElapsed').textContent = Timing.clock(elapsed);
+            this.$('jobRemain').textContent = remainText;
+
+            const state = { upload: job.uploadDoneAt ? 'done' : 'active', render: job.headersAt ? 'done' : job.uploadDoneAt ? 'active' : '', download: job.loadedAt ? 'done' : job.headersAt ? 'active' : '', finish: job.done ? 'done' : job.finishing ? 'active' : '' };
+            const sub = {
+                upload: job.uploadDoneAt ? '✓ ' + Timing.fmt(Math.max(0, (job.uploadDoneAt - job.sentAt) / 1000)) : (job.bytes > 200000 ? (job.bytes / 1048576).toFixed(1) + ' MB' : ''),
+                render: job.headersAt ? '✓ ' + Timing.fmt(rt) : Timing.range(job.est),
+                download: job.loadedAt ? '✓' : '',
+                finish: job.done ? '✓' : ''
+            };
+            document.querySelectorAll('#jobSteps .job-step').forEach(el => {
+                const k = el.dataset.step;
+                el.className = 'job-step' + (state[k] ? ' ' + state[k] : '');
+                el.querySelector('i').textContent = state[k] === 'done' ? '✓' : String(['upload','render','download','finish'].indexOf(k) + 1);
+                el.querySelector('small').textContent = sub[k];
+            });
+
+            if (now - job.tipAt > 7000) this.showTip(job, 1);
+
+            // Minimised pill
+            this.$('jobPillRing').style.strokeDashoffset = String(94.25 * (1 - job.shown / 100));
+            this.$('jobPillText').innerHTML = this.esc(job.copy.title) + ' ' + pct + '%<small>' + this.esc(job.done ? 'done' : remainText.replace(/^Uploading \d+% · /, '')) + '</small>';
+
+            // Main buttons double as a progress readout
+            document.querySelectorAll('.primary-go').forEach(b => {
+                b.style.setProperty('--p', job.shown + '%');
+                b.querySelector('.go-label').textContent = b.dataset.jobTab === job.tab ? job.copy.title + '… ' + pct + '%' : 'Busy · ' + pct + '%';
+            });
+        }
+
+        setBusy(on) {
+            document.querySelectorAll('.primary-go').forEach(b => {
+                const label = b.querySelector('.go-label');
+                if (on) { if (!b.dataset.label) b.dataset.label = label.textContent; b.classList.add('busy'); }
+                else { b.classList.remove('busy'); if (b.dataset.label) label.textContent = b.dataset.label; b.style.removeProperty('--p'); }
+            });
+            document.querySelectorAll('.tab-btn').forEach(t => t.classList.toggle('working', !!(on && this.job && t.dataset.tab === this.job.tab)));
+            ['editUpscaleBtn', 'editBgRemoveBtn'].forEach(id => { const b = this.$(id); if (b) b.disabled = on; });
+        }
+
+        openJobSheet() {
+            if (!this.job) return;
+            this.hide('jobPill');
+            this.openSheet('jobWrap');
+        }
+
+        minimizeJob() { if (this.isOpen('jobWrap')) this.closeSheet('jobWrap'); }
+
+        // Called whenever the waiting screen goes away (minimise, back button, finish).
+        onJobSheetClosed() {
+            this.hide('jobWrap');
+            if (this.job && !this.job.done) {
+                this.show('jobPill');
+                if (!this._minHinted) { this._minHinted = true; this.toast('Still rendering — tap the pill any time to watch.', '', 3000); }
+            }
+        }
+
+        async completeJob(job, out) {
+            job.done = true; job.finFrac = 1;
+            this.tickJob();
+            clearInterval(this._jobTimer);
+            try { navigator.vibrate && navigator.vibrate([16, 40, 16]); } catch {}
+            if (document.hidden) document.title = '✓ Image ready · vivMorph';
+            const watching = this.isOpen('jobWrap');
+            if (watching) {
+                this.setJobMsg('Done!');
+                if (job.resultSrc) { const ph = this.$('jobPhoto'); ph.src = job.resultSrc; ph.classList.remove('hidden'); }
+                this.$('jobStage').classList.add('done');
+                this.$('jobCancelBtn').disabled = true;
+                await this.sleep(900);
+                this.$('jobPanel').classList.add('leaving');
+                await this.sleep(220);
+            }
+            this.teardownJob(false);
+            const go = () => {
+                if (!out) return;
+                if (this.selectedTab !== out.tab) this.switchTab(out.tab);
+                const el = this.$(out.anchor);
+                if (el) requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+            };
+            if (watching) go();
+            else this.toast((out && out.label || 'Your image is ready') + ' · ' + Timing.fmt(job.totalSecs), 'ok', 8000, { label: 'View', fn: go });
+        }
+
+        teardownJob() {
+            clearInterval(this._jobTimer);
+            this.job = null;
+            this.setBusy(false);
+            this.wakeLock(false);
+            this.hide('jobPill');
+            if (this.isOpen('jobWrap')) this.closeSheet('jobWrap');
+            this.$('jobPanel').classList.remove('leaving');
+        }
+
+        // Keep the screen on while a job runs: a sleeping phone suspends the request.
+        async wakeLock(on) {
+            if (!('wakeLock' in navigator)) return;
+            try {
+                if (on && !this._wl) {
+                    this._wl = await navigator.wakeLock.request('screen');
+                    this._wl.addEventListener('release', () => { this._wl = null; });
+                } else if (!on && this._wl) {
+                    const w = this._wl; this._wl = null; await w.release();
+                }
+            } catch {}
+        }
+
+        setResultMeta(tab, parts) {
+            const el = this.$(tab + 'Meta');
+            if (el) el.innerHTML = parts.filter(Boolean).map(p => '<span class="chip-mono">' + this.esc(p) + '</span>').join('');
+        }
+
+        // ==================== CREATE ====================
         setupCreateExtras() {
-            this.createStyle = '';
-            this.createVariants = 1;
-
             const advBtn = this.$('createAdvToggle'), adv = this.$('createAdv');
-            if (advBtn && adv) {
-                advBtn.addEventListener('click', () => {
-                    adv.classList.toggle('hidden');
-                    const isOpen = !adv.classList.contains('hidden');
-                    advBtn.setAttribute('aria-expanded', String(isOpen));
-                    const chev = advBtn.querySelector('svg');
-                    if (chev) chev.style.transform = isOpen ? 'rotate(180deg)' : '';
-                });
-            }
-
+            advBtn.addEventListener('click', () => {
+                adv.classList.toggle('hidden');
+                const isOpen = !adv.classList.contains('hidden');
+                advBtn.setAttribute('aria-expanded', String(isOpen));
+                advBtn.querySelector('svg').style.transform = isOpen ? 'rotate(180deg)' : '';
+            });
             const vc = this.$('createVariantChips');
-            if (vc) {
-                vc.innerHTML = [1, 2, 3, 4].map(n =>
-                    '<button class="tag' + (n === 1 ? ' on' : '') + '" data-v="' + n + '">' + n + '</button>').join('');
-                vc.addEventListener('click', (e) => {
-                    const b = e.target.closest('[data-v]');
-                    if (!b) return;
-                    this.createVariants = Number(b.getAttribute('data-v'));
-                    vc.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b));
-                });
-            }
-
+            vc.innerHTML = [1, 2, 3, 4].map(n => '<button class="tag' + (n === 1 ? ' on' : '') + '" data-v="' + n + '" style="min-width:48px;">' + n + '</button>').join('');
+            vc.addEventListener('click', e => {
+                const b = e.target.closest('[data-v]');
+                if (!b) return;
+                this.createVariants = Number(b.getAttribute('data-v'));
+                vc.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('on', x === b));
+                this.updateEta('create');
+            });
+            ['createWebSearch', 'createEnhance'].forEach(id => this.$(id).addEventListener('change', () => this.updateEta('create')));
             this.loadStyles();
         }
 
         async loadStyles() {
-            const host = this.$('createStyleChips');
-            const hint = this.$('createStyleHint');
-            if (!host) return;
-            const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+            const host = this.$('createStyleChips'), hint = this.$('createStyleHint');
             try {
-                const data = await this.fetchJSON('/.netlify/functions/image-styles', { method: 'GET' }, 20000);
+                const data = await this.fetchJSON(FN + 'image-styles', { method: 'GET' }, 20000);
                 const styles = (data && data.styles) || [];
                 if (!styles.length) throw new Error('empty');
                 host.innerHTML = '<button class="tag on" data-style="">None</button>' +
-                    styles.map(s => '<button class="tag" data-style="' + esc(s) + '">' + esc(s) + '</button>').join('');
-                host.addEventListener('click', (e) => {
+                    styles.map(s => '<button class="tag" data-style="' + this.esc(s) + '">' + this.esc(s) + '</button>').join('');
+                host.addEventListener('click', e => {
                     const b = e.target.closest('[data-style]');
                     if (!b) return;
                     this.createStyle = b.getAttribute('data-style');
                     host.querySelectorAll('[data-style]').forEach(x => x.classList.toggle('on', x === b));
-                    if (hint) hint.textContent = this.createStyle ? 'Style: ' + this.createStyle : styles.length + ' styles available';
+                    hint.textContent = this.createStyle ? 'Style: ' + this.createStyle : styles.length + ' styles — swipe for more';
                 });
-                if (hint) hint.textContent = styles.length + ' styles available — scroll sideways';
-            } catch (e) {
-                if (hint) hint.textContent = 'Style presets unavailable right now.';
+                hint.textContent = styles.length + ' styles — swipe for more';
+            } catch {
+                hint.textContent = 'Style presets are unavailable right now.';
             }
         }
 
-        // A single call can return up to 4 candidates; show the first and let the user swap.
-        renderCreateVariants(list, prompt) {
-            const main = this.$('createResultImg');
-            const strip = this.$('createVariantStrip');
-            const show = (b64) => { main.src = this.b64ToDataUrl(b64); this._createResultB64 = b64; };
-            show(list[0]);
-            this.show('createResult');
-            list.forEach(b64 => this.addToHistory(prompt, this.createModel.id, b64));
-
-            if (list.length > 1 && strip) {
-                strip.innerHTML = list.map((b64, i) =>
-                    '<button data-variant="' + i + '" style="padding:0;border:0;background:none;cursor:pointer;flex:0 0 auto;">' +
-                    '<img src="' + this.b64ToDataUrl(b64) + '" alt="Variant ' + (i + 1) + '" style="width:64px;height:64px;object-fit:cover;border-radius:10px;display:block;border:2px solid ' +
-                    (i === 0 ? 'var(--c-glow)' : 'transparent') + ';border-color:' + (i === 0 ? 'var(--c-glow)' : 'transparent') + ';"></button>').join('');
+        renderCreateVariants(list) {
+            const main = this.$('createResultImg'), strip = this.$('createVariantStrip');
+            const pick = i => {
+                main.src = this.b64ToDataUrl(list[i]);
+                this.results.create.b64 = list[i];
+                strip.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
+            };
+            if (list.length > 1) {
+                strip.innerHTML = list.map((b64, i) => '<button data-variant="' + i + '" aria-label="Variant ' + (i + 1) + '"><img src="' + this.b64ToDataUrl(b64) + '" alt=""></button>').join('');
+                strip.onclick = e => { const b = e.target.closest('[data-variant]'); if (b) pick(Number(b.dataset.variant)); };
                 strip.classList.remove('hidden');
-                strip.querySelectorAll('[data-variant]').forEach(btn => {
-                    btn.addEventListener('click', () => {
-                        const i = Number(btn.getAttribute('data-variant'));
-                        show(list[i]);
-                        strip.querySelectorAll('[data-variant] img').forEach((img, j) => {
-                            img.style.border = '2px solid ' + (j === i ? 'var(--c-glow)' : 'transparent');
-                        });
-                    });
-                });
-            } else if (strip) {
-                strip.innerHTML = '';
-                strip.classList.add('hidden');
-            }
+            } else { strip.innerHTML = ''; strip.classList.add('hidden'); }
+            pick(0);
+            this.show('createResult');
         }
 
         async generateImage() {
             const prompt = this.$('createPrompt').value.trim();
-            if (!prompt) { this.setStatus('Write a prompt first'); return; }
+            if (!prompt) { this.toast('Write a prompt first.', 'warn'); this.$('createPrompt').focus(); return; }
             if (!this.createModel) { this.showError('No image models are available right now.'); return; }
-            const payload = { model: this.createModel.id, prompt, format: 'png' };
+            const model = this.createModel;
+            const payload = { model: model.id, prompt, format: 'png' };
             if (this.createAspectRatio && this.createAspectRatio !== 'auto') payload.aspect_ratio = this.createAspectRatio;
             if (this.createResolution) payload.resolution = this.createResolution;
-            // Venice capabilities the app previously did not use.
             if (this.createStyle) payload.style_preset = this.createStyle;
-            const neg = this.$('createNegative');
-            if (neg && neg.value.trim()) payload.negative_prompt = neg.value.trim();
+            const neg = this.$('createNegative').value.trim();
+            if (neg) payload.negative_prompt = neg;
             if (this.createVariants > 1) payload.variants = this.createVariants;
             const seedEl = this.$('createSeed');
-            if (seedEl && seedEl.value !== '' && Number.isFinite(Number(seedEl.value))) payload.seed = Math.floor(Number(seedEl.value));
-            if (this.$('createEnhance') && this.$('createEnhance').checked) payload.enhance_prompt = true;
-            if (this.$('createWebSearch') && this.$('createWebSearch').checked) payload.enable_web_search = true;
-            if (this.$('createFast') && this.$('createFast').checked) payload.disable_prompt_optimization_thinking = true;
+            if (seedEl.value !== '' && Number.isFinite(Number(seedEl.value))) payload.seed = Math.floor(Number(seedEl.value));
+            if (this.$('createEnhance').checked) payload.enhance_prompt = true;
+            if (this.$('createWebSearch').checked) payload.enable_web_search = true;
+            if (this.$('createFast').checked) payload.disable_prompt_optimization_thinking = true;
 
-            this.showProgress('Generating with ' + this.modelName(this.createModel, 'create') + '...');
-            try {
-                const data = await this.fetchJSON('/.netlify/functions/image-generate', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-                });
-                const list = (data.images && data.images.length) ? data.images : (data.image ? [data.image] : []);
-                if (!list.length) throw new Error('No image came back from the service.');
-                this.completeProgress();
-                this.renderCreateVariants(list, prompt);
-                this.setStatus(list.length > 1 ? list.length + ' variants ready' : 'Image generated');
-                if (list.length > 1) this.toast(list.length + ' variants generated — tap one to keep it', 'ok');
-            } catch (e) {
-                this.showError(e.message);
-            } finally {
-                setTimeout(() => this.hideProgress(), 300);
-            }
+            await this.runJob({
+                op: 'create', tab: 'create', modelId: model.id, modelName: this.modelName(model, 'create'),
+                catalog: this.imageModels, url: FN + 'image-generate', payload, prompt,
+                est: this.estOpts('create'),
+                aspect: this.ratioOf(this.createAspectRatio) || 1,
+                aspectLabel: this.createAspectRatio === 'auto' ? null : this.createAspectRatio,
+                onResult: async (data, job) => {
+                    const list = (data.images && data.images.length) ? data.images : (data.image ? [data.image] : []);
+                    if (!list.length) throw new Error('No image came back from the service.');
+                    this.results.create = { b64: list[0], prompt, modelId: model.id };
+                    job.resultSrc = this.b64ToDataUrl(list[0]);
+                    this.renderCreateVariants(list);
+                    this.setResultMeta('create', [this.modelName(model, 'create'), this.createResolution, list.length > 1 ? list.length + ' variants' : null, '⏱ ' + Timing.fmt((performance.now() - job.t0) / 1000)]);
+                    const secs = (performance.now() - job.t0) / 1000;
+                    for (const b64 of list) await this.addToHistory(prompt, model.id, b64, 'create', secs);
+                    if (list.length > 1) this.toast(list.length + ' variants — tap one to keep it.', 'ok');
+                    return { tab: 'create', anchor: 'createResult', label: list.length > 1 ? list.length + ' variants ready' : 'Image ready' };
+                }
+            });
+            this.updateEta('create');
         }
 
+        // ==================== COMBINE ====================
         async combineImages() {
             const prompt = this.$('combinePrompt').value.trim();
-            if (!prompt) { this.setStatus('Write a blend prompt first'); return; }
-            if (!this.multiImages.length) { this.setStatus('Add at least 1 image'); return; }
+            if (!this.multiImages.length) { this.toast('Add at least one photo.', 'warn'); return; }
+            if (!prompt) { this.toast('Describe how the photos should blend.', 'warn'); this.$('combinePrompt').focus(); return; }
             if (!this.combineModel) { this.showError('No combine-capable models are available right now.'); return; }
-            const payload = { modelId: this.combineModel.id, images: this.multiImages.map(m => m.b64), prompt };
-            this.showProgress('Blending with ' + this.modelName(this.combineModel, 'combine') + '...');
-            try {
-                const data = await this.fetchJSON('/.netlify/functions/image-multi-edit', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-                });
-                const b64 = data.image;
-                if (!b64) throw new Error('No image in response');
-                this.completeProgress();
-                this.$('combineResultImg').src = this.b64ToDataUrl(b64);
-                this.show('combineResult');
-                this._combineResultB64 = b64;
-                this.addToHistory(prompt, this.combineModel.id, b64);
-                this.setStatus('Images combined');
-            } catch (e) {
-                this.showError(e.message);
-            } finally {
-                setTimeout(() => this.hideProgress(), 300);
-            }
+            const model = this.combineModel;
+            const imgs = this.multiImages.slice();
+            const payload = { modelId: model.id, images: imgs.map(m => m.b64), prompt };
+            await this.runJob({
+                op: 'combine', tab: 'combine', modelId: model.id, modelName: this.modelName(model, 'combine'),
+                catalog: this.combineCapable(), url: FN + 'image-multi-edit', payload, prompt,
+                est: this.estOpts('combine'),
+                aspect: await this.aspectOfB64(imgs[0].b64), preview: imgs[0].dataUrl,
+                onResult: async (data, job) => {
+                    const b64 = data.image || (data.images && data.images[0]);
+                    if (!b64) throw new Error('No image came back from the service.');
+                    this.results.combine = { b64, prompt, modelId: model.id };
+                    job.resultSrc = this.b64ToDataUrl(b64);
+                    this.$('combineResultImg').src = job.resultSrc;
+                    this.show('combineResult');
+                    const secs = (performance.now() - job.t0) / 1000;
+                    this.setResultMeta('combine', [this.modelName(model, 'combine'), imgs.length + ' photos', '⏱ ' + Timing.fmt(secs)]);
+                    await this.addToHistory(prompt, model.id, b64, 'combine', secs);
+                    return { tab: 'combine', anchor: 'combineResult', label: 'Blend ready' };
+                }
+            });
+            this.updateEta('combine');
         }
 
+        // ==================== EDIT ====================
         async applyEdit() {
             const prompt = this.$('editPrompt').value.trim();
-            if (!prompt) { this.setStatus('Write an edit prompt first'); return; }
-            if (!this.editImageB64) { this.setStatus('Upload an image first'); return; }
+            if (!this.editImageB64) { this.toast('Choose a photo first.', 'warn'); return; }
+            if (!prompt) { this.toast('Describe the change you want.', 'warn'); this.$('editPrompt').focus(); return; }
             if (!this.editModel) { this.showError('No edit models are available right now.'); return; }
+            const model = this.editModel;
             const inputB64 = this.editImageB64;
-            // Snapshot the mask now so painting during the request can't change it.
             let maskSnap = null;
             if (this.maskCoverage() > 0) {
                 const c = this.mask.canvas;
                 maskSnap = this.canvasOf(c.width, c.height);
                 maskSnap.getContext('2d').drawImage(c, 0, 0);
             }
-            const payload = { model: this.editModel.id, prompt, image: inputB64 };
-            // A masked edit must keep the original framing so it can be blended back.
+            const payload = { model: model.id, prompt, image: inputB64 };
             if (!maskSnap && this.editAspectRatio && this.editAspectRatio !== 'auto') payload.aspect_ratio = this.editAspectRatio;
             if (this.mask.active) this.setMaskActive(false);
-            this.showProgress('Editing with ' + this.modelName(this.editModel, 'edit') + '...');
-            try {
-                const data = await this.fetchJSON('/.netlify/functions/image-edit', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-                });
-                let b64 = data.image || (data.images && data.images[0]);
-                if (!b64) throw new Error('No image in response');
-                let note = 'Edit applied';
-                if (maskSnap) {
-                    this.$('progressText').textContent = 'Blending masked area...';
-                    const blended = await this.compositeWithMask(inputB64, b64, maskSnap);
-                    if (blended) { b64 = blended; note = 'Edit applied to the masked area'; }
-                    else note = 'Model changed the framing - showing the full edit';
+            const img = this.$('editPreviewImg');
+            const inputAr = img.naturalWidth ? img.naturalWidth / img.naturalHeight : 1;
+            await this.runJob({
+                op: 'edit', tab: 'edit', modelId: model.id, modelName: this.modelName(model, 'edit'),
+                catalog: this.editModels, url: FN + 'image-edit', payload, prompt, est: {},
+                aspect: payload.aspect_ratio ? this.ratioOf(payload.aspect_ratio) : inputAr,
+                aspectLabel: maskSnap ? 'masked' : (payload.aspect_ratio || null),
+                preview: this.b64ToDataUrl(inputB64),
+                finishMsg: maskSnap ? 'Blending the masked area' : 'Saving to this device',
+                onResult: async (data, job) => {
+                    let b64 = data.image || (data.images && data.images[0]);
+                    if (!b64) throw new Error('No image came back from the service.');
+                    let note = null;
+                    if (maskSnap) {
+                        job.finFrac = 0.5;
+                        const blended = await this.compositeWithMask(inputB64, b64, maskSnap);
+                        if (blended) b64 = blended;
+                        else note = 'The model changed the framing, so the full edit is shown instead of a masked blend.';
+                    }
+                    job.finFrac = 0.8;
+                    this.editOriginalB64 = inputB64;
+                    this.transformedImageB64 = b64;
+                    job.resultSrc = this.b64ToDataUrl(b64);
+                    this.renderEditResult();
+                    const secs = (performance.now() - job.t0) / 1000;
+                    this.setResultMeta('edit', [this.modelName(model, 'edit'), maskSnap && !note ? 'masked' : null, '⏱ ' + Timing.fmt(secs)]);
+                    await this.addToHistory(prompt, model.id, b64, 'edit', secs);
+                    if (note) this.toast(note, 'warn', 6000);
+                    return { tab: 'edit', anchor: 'editResult', label: 'Edit ready' };
                 }
-                this.completeProgress();
-                this.editOriginalB64 = inputB64;
-                this.transformedImageB64 = b64;
-                this.renderEditResult();
-                this.addToHistory(prompt, this.editModel.id, b64);
-                this.setStatus(note);
-                requestAnimationFrame(() => this.$('editResult').scrollIntoView({ behavior: 'smooth', block: 'start' }));
-            } catch (e) {
-                this.showError(e.message);
-            } finally {
-                setTimeout(() => this.hideProgress(), 300);
-            }
+            });
+            this.updateEta('edit');
         }
 
         renderEditResult() {
             const wrap = this.$('editCompareWrap');
-            wrap.innerHTML = `<img id="editResultImg" src="${this.b64ToDataUrl(this.transformedImageB64)}" class="w-full block" alt="Edited result" draggable="false" style="-webkit-touch-callout:none;">`;
-            const img = this.$('editResultImg');
-            // Press and hold to peek at the original
-            const showOrig = () => { if (this.editOriginalB64) img.src = this.b64ToDataUrl(this.editOriginalB64); };
-            const showEdit = () => { img.src = this.b64ToDataUrl(this.transformedImageB64); };
-            img.addEventListener('pointerdown', showOrig);
-            ['pointerup','pointerleave','pointercancel'].forEach(ev => img.addEventListener(ev, showEdit));
-            img.addEventListener('contextmenu', e => e.preventDefault());
+            const after = this.b64ToDataUrl(this.transformedImageB64);
+            if (!this.editOriginalB64 || this.editOriginalB64 === this.transformedImageB64) {
+                wrap.innerHTML = '<img class="main" src="' + after + '" alt="Edited result">';
+            } else {
+                wrap.innerHTML = '<div class="cmp" id="editCmp"><img src="' + after + '" alt="Edited result"><img class="cmp-before" src="' + this.b64ToDataUrl(this.editOriginalB64) + '" alt="Original">' +
+                    '<div class="cmp-handle"><div class="cmp-knob">&lsaquo;&rsaquo;</div></div><span class="cmp-tag l">Before</span><span class="cmp-tag r">After</span></div>';
+                const c = this.$('editCmp');
+                let drag = false;
+                const set = e => {
+                    const r = c.getBoundingClientRect();
+                    c.style.setProperty('--pos', (Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 100).toFixed(1) + '%');
+                };
+                c.addEventListener('pointerdown', e => { drag = true; set(e); try { c.setPointerCapture(e.pointerId); } catch {} });
+                c.addEventListener('pointermove', e => { if (drag) set(e); });
+                ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => c.addEventListener(ev, () => { drag = false; }));
+            }
             this.show('editResult');
         }
 
-        // Jump a Create/Combine/history image into the Edit tab
-        useAsEditInput(b64) {
-            if (!b64) { this.setStatus('Nothing to edit yet'); return; }
+        useAsEditInput(b64, prompt) {
+            if (!b64) { this.toast('Nothing to edit yet.', 'warn'); return; }
             this.setEditImage(b64);
+            if (typeof prompt === 'string') { this.$('editPrompt').value = prompt; this.updateCharCount('edit'); }
             this.switchTab('edit');
-            this.setStatus('Loaded into Edit - write your edit prompt');
+            this.setStatus('Loaded into Edit');
         }
 
-        // Iterate: feed the latest result back as new input
-        iterateOnTab(tab) {
-            const b64 = tab === 'create' ? this._createResultB64 : tab === 'edit' ? this.transformedImageB64 : this._combineResultB64;
-            if (!b64) { this.setStatus('Generate something first'); return; }
-            this.useAsEditInput(b64);
-            if (tab === 'edit') document.querySelector('main').scrollTo({ top: 0, behavior: 'smooth' });
+        iterateEdit() {
+            if (!this.transformedImageB64) return;
+            this.useAsEditInput(this.transformedImageB64);
+            this.$('main').scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        async runImageTool(kind) {
+            const b64 = this.transformedImageB64 || this.editImageB64;
+            if (!b64) { this.toast('Nothing to process yet.', 'warn'); return; }
+            const isUp = kind === 'upscale';
+            await this.runJob({
+                op: kind, tab: 'edit', modelId: kind, modelName: isUp ? 'Venice upscaler · 2×' : 'Venice background remover',
+                catalog: null, url: FN + (isUp ? 'upscale' : 'background-remove'),
+                payload: isUp ? { image: b64, scale: 2, enhance: true } : { image: b64 },
+                prompt: null, est: {}, aspect: await this.aspectOfB64(b64), preview: this.b64ToDataUrl(b64),
+                onResult: async (data, job) => {
+                    const out = data.image || (data.images && data.images[0]);
+                    if (!out) throw new Error('No image came back from the service.');
+                    if (!this.editOriginalB64) this.editOriginalB64 = b64;
+                    this.transformedImageB64 = out;
+                    job.resultSrc = this.b64ToDataUrl(out);
+                    this.renderEditResult();
+                    const secs = (performance.now() - job.t0) / 1000;
+                    this.setResultMeta('edit', [isUp ? 'Upscaled 2×' : 'Background removed', '⏱ ' + Timing.fmt(secs)]);
+                    await this.addToHistory(isUp ? 'Upscaled 2×' : 'Background removed', kind, out, 'edit', secs);
+                    return { tab: 'edit', anchor: 'editResult', label: isUp ? 'Upscale ready' : 'Cut-out ready' };
+                }
+            });
+        }
+
+        // ==================== SAVE + SHARE ====================
+        srcB64(src) {
+            if (src === 'create') return this.results.create && this.results.create.b64;
+            if (src === 'combine') return this.results.combine && this.results.combine.b64;
+            if (src === 'edit') return this.transformedImageB64;
+            if (src === 'viewer') return this.viewer && this.viewer.b64;
+            return null;
+        }
+
+        fileName(tag, mime) {
+            const d = new Date(), p = n => String(n).padStart(2, '0');
+            const ext = mime === 'image/jpeg' ? 'jpg' : mime === 'image/webp' ? 'webp' : 'png';
+            return 'vivmorph-' + tag + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds()) + '.' + ext;
+        }
+
+        // iPhone/iPad: the share sheet's "Save Image" is the only route into Photos
+        // (an <a download> lands in Files, and does nothing in a home-screen app).
+        // Android & desktop: a real file download. In-app browsers drop downloads,
+        // so they get the share sheet or a press-and-hold fallback.
+        async saveImage(b64, tag) {
+            if (!b64) { this.toast('Nothing to save yet.', 'warn'); return; }
+            let blob;
+            try { blob = this.b64ToBlob(b64); } catch { this.showError('That image could not be prepared for saving.'); return; }
+            const name = this.fileName(tag || 'image', blob.type);
+            if (PLATFORM.ios || PLATFORM.inApp) {
+                if (CAN_SHARE_FILES) {
+                    try {
+                        // Files only: adding title/text hides "Save Image" on some iOS versions.
+                        await navigator.share({ files: [new File([blob], name, { type: blob.type })] });
+                        return;
+                    } catch (e) {
+                        if (e && e.name === 'AbortError') return; // user closed the sheet
+                    }
+                }
+                this.openSaveSheet(blob, name);
+                return;
+            }
+            this.downloadBlob(blob, name);
+            this.toast(PLATFORM.android ? 'Saved to Downloads — it shows up in Files and your gallery.' : 'Downloaded ' + name, 'ok', 3500);
+        }
+
+        async shareImage(b64, tag) {
+            if (!b64) return;
+            const blob = this.b64ToBlob(b64), name = this.fileName(tag || 'image', blob.type);
+            try {
+                await navigator.share({ files: [new File([blob], name, { type: blob.type })] });
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+                this.saveImage(b64, tag);
+            }
+        }
+
+        downloadBlob(blob, name) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = name; a.rel = 'noopener'; a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 60000);
+        }
+
+        openSaveSheet(blob, name) {
+            this.revokeSaveUrl();
+            this._saveUrl = URL.createObjectURL(blob);
+            this._saveBlob = { blob, name };
+            this.$('saveImg').src = this._saveUrl;
+            const steps = [];
+            if (PLATFORM.ios) steps.push('<div>1. <b>Press and hold</b> the image above.</div><div>2. Tap <b>Save to Photos</b> (or <b>Add to Photos</b>).</div>');
+            else if (PLATFORM.android) steps.push('<div>1. <b>Press and hold</b> the image above.</div><div>2. Tap <b>Download image</b>.</div>');
+            else steps.push('<div><b>Right-click</b> the image and choose <b>Save image as…</b></div>');
+            if (PLATFORM.inApp) steps.push('<div style="color:var(--c-label)">This page is open inside another app, which blocks downloads. For one-tap saving, open it in ' + (PLATFORM.ios ? 'Safari' : 'Chrome') + ' from the app\'s ••• menu.</div>');
+            this.$('saveSteps').innerHTML = steps.join('');
+            this.openSheet('saveSheet');
+        }
+
+        revokeSaveUrl() {
+            if (this._saveUrl) { const u = this._saveUrl; this._saveUrl = null; setTimeout(() => URL.revokeObjectURL(u), 1000); }
+        }
+
+        onAct(act, src) {
+            const b64 = this.srcB64(src);
+            const tag = src === 'viewer' ? ((this.viewer && this.viewer.entry.op) || 'image') : src;
+            switch (act) {
+                case 'save': return this.saveImage(b64, tag);
+                case 'share': return this.shareImage(b64, tag);
+                case 'edit': {
+                    const prompt = src === 'viewer' && this.viewer ? this.viewer.entry.prompt : undefined;
+                    if (src === 'viewer') this.closeSheets(['viewerSheet', 'historySheet']);
+                    return this.useAsEditInput(b64, prompt);
+                }
+                case 'again': return src === 'create' ? this.generateImage() : this.combineImages();
+                case 'upscale': return this.runImageTool('upscale');
+                case 'bgremove': return this.runImageTool('bgremove');
+                case 'iterate': return this.iterateEdit();
+                case 'delete': return this.deleteViewerItem();
+            }
         }
 
         // ==================== MERCURY OPTIMIZER ====================
         async optimizePrompt(tab) {
             const ta = this.$(tab + 'Prompt');
             const prompt = ta.value.trim();
-            if (!prompt) { this.setStatus('Write something to optimize first'); return; }
+            if (!prompt) { this.toast('Write something to optimize first.', 'warn'); return; }
             const btn = this.$(tab + 'OptimizeBtn');
             const originalLabel = btn.innerHTML;
             btn.disabled = true;
-            btn.innerHTML = '<svg class="spinner h-3 w-3" fill="none" viewBox="0 0 24 24"><circle class="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path class="opacity-80" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg><span>Optimizing...</span>';
-            this.setStatus('Mercury 2.5 optimizing prompt...');
+            btn.innerHTML = '<svg class="spinner" width="11" height="11" fill="none" viewBox="0 0 24 24"><circle style="opacity:.25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg><span>Optimizing…</span>';
             try {
-                const data = await this.fetchJSON('/.netlify/functions/chat-completions', {
+                const data = await this.fetchJSON(FN + 'chat-completions', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -1374,10 +2250,7 @@
                             { role: 'system', content: 'You are an expert AI image prompt optimizer. Rewrite the user prompt so a text-to-image or image-edit model captures the exact visual intent: subject, action, composition, lighting, style, and any constraints about what must stay unchanged. Keep it one paragraph under 120 words. Return ONLY the rewritten prompt, no quotes, no preamble.' },
                             { role: 'user', content: prompt }
                         ],
-                        // Mercury 2.5 is a reasoning model: it spends tokens thinking before the
-                        // answer, so max_tokens must cover reasoning + answer, and the thinking
-                        // must be stripped (verified live: 250 tokens died mid-thinking with
-                        // empty content; 2000 + strip_thinking_response returns clean text).
+                        // Mercury 2.5 is a reasoning model: max_tokens must cover reasoning + answer.
                         max_tokens: 2000,
                         temperature: 0.4,
                         venice_parameters: { strip_thinking_response: true }
@@ -1389,10 +2262,9 @@
                 this.$('mercuryOriginal').textContent = prompt;
                 this.$('mercuryOptimized').textContent = optimized;
                 this._mercuryTargetTab = tab;
-                this.show('mercurySheet');
-                this.setStatus('Optimized - review before applying');
+                this.openSheet('mercurySheet');
             } catch (e) {
-                this.setStatus('Optimizer failed: ' + e.message);
+                this.toast('Optimizer failed: ' + e.message, 'error');
             } finally {
                 btn.disabled = false;
                 btn.innerHTML = originalLabel;
@@ -1401,55 +2273,16 @@
 
         applyMercuryChoice(useIt) {
             if (useIt && this._mercuryTargetTab) {
-                this.$(this._mercuryTargetTab + 'Prompt').value = this.$('mercuryOptimized').textContent;
+                const ta = this.$(this._mercuryTargetTab + 'Prompt');
+                ta.value = this.$('mercuryOptimized').textContent;
                 this.updateCharCount(this._mercuryTargetTab);
+                if (ta._grow) ta._grow();
                 this.setStatus('Optimized prompt applied');
-            } else {
-                this.setStatus('Kept your original prompt');
             }
-            this.hide('mercurySheet');
-        }
-
-        // ==================== RESULT TOOLS (Edit tab) ====================
-        async runImageTool(endpoint, buttonId, statusLabel, extraBody) {
-            const b64 = this.transformedImageB64 || this.editImageB64;
-            if (!b64) { this.setStatus('Nothing to process yet'); return; }
-            const btn = this.$(buttonId);
-            const orig = btn.innerHTML;
-            btn.disabled = true; btn.textContent = statusLabel + '...';
-            this.setStatus(statusLabel + '...');
-            try {
-                const data = await this.fetchJSON('/.netlify/functions/' + endpoint, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ image: b64, ...(extraBody || {}) })
-                }, 180000);
-                const out = data.image || (data.images && data.images[0]);
-                if (!out) throw new Error('No image in response');
-                if (!this.editOriginalB64) this.editOriginalB64 = b64;
-                this.transformedImageB64 = out;
-                this.renderEditResult();
-                this.setStatus(statusLabel + ' done');
-            } catch (e) {
-                this.showError(e.message);
-            } finally {
-                btn.disabled = false; btn.innerHTML = orig;
-            }
-        }
-
-        downloadResult(tab) {
-            const b64 = tab === 'create' ? this._createResultB64 : tab === 'combine' ? this._combineResultB64 : this.transformedImageB64;
-            if (!b64) return;
-            const a = document.createElement('a');
-            a.href = this.b64ToDataUrl(b64);
-            a.download = 'vivmorph-' + tab + '-' + Date.now() + (b64.startsWith('/9j/') ? '.jpg' : '.png');
-            a.click();
+            this.closeSheet('mercurySheet');
         }
 
         // ==================== HISTORY (IndexedDB) ====================
-        // Full images used to live in localStorage, which caps out around 5MB (a few
-        // images) and is parsed synchronously at startup. IndexedDB holds the full
-        // images; the list only ever loads small thumbnails.
         idb() {
             if (!this._db) this._db = new Promise((resolve, reject) => {
                 if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
@@ -1490,7 +2323,7 @@
                 this.renderHistory();
                 await this.migrateLegacyHistory();
             } catch {
-                this._memImages = new Map(); // no IndexedDB (e.g. some private modes): session-only history
+                this._memImages = new Map(); // no IndexedDB (some private modes): session-only history
                 this.renderHistory();
             }
         }
@@ -1500,17 +2333,17 @@
             try { legacy = JSON.parse(localStorage.getItem('vivmorph_history_v2') || 'null'); } catch { legacy = null; }
             if (!Array.isArray(legacy)) return;
             for (const h of legacy.slice(0, HISTORY_LIMIT).reverse()) {
-                if (h && h.image) await this.addToHistory(h.prompt || '', h.model || '', h.image, h.ts).catch(() => {});
+                if (h && h.image) await this.addToHistory(h.prompt || '', h.model || '', h.image, '', 0, h.ts).catch(() => {});
             }
             try { localStorage.removeItem('vivmorph_history_v2'); } catch {}
         }
 
-        async addToHistory(prompt, model, imageB64, ts) {
+        async addToHistory(prompt, model, imageB64, op, secs, ts) {
             ts = ts || Date.now();
             while (this.history.some(h => h.ts === ts)) ts++;
             let thumb;
             try { thumb = await this.makeThumb(imageB64); } catch { thumb = this.b64ToDataUrl(imageB64); }
-            const entry = { ts, prompt, model, thumb };
+            const entry = { ts, prompt, model, thumb, op: op || '', secs: secs ? Math.round(secs) : 0 };
             this.history.push(entry);
             this.history.sort((a, b) => b.ts - a.ts);
             const dropped = this.history.splice(HISTORY_LIMIT);
@@ -1536,83 +2369,91 @@
         }
 
         renderHistory() {
-            const c = this.$('historyModalItems');
-            this.$('menuHistoryCount').textContent = this.history.length;
+            const c = this.$('historyItems');
+            const badge = this.$('historyCount');
+            badge.textContent = this.history.length > 99 ? '99+' : this.history.length;
+            badge.dataset.n = String(this.history.length);
             if (!this.history.length) {
-                c.innerHTML = '<p class="text-xs text-center col-span-2 py-8" style="color:var(--c-dim);">No history yet. Generate or edit something first.</p>';
+                c.innerHTML = '<p class="text-[13px] text-center py-10" style="color:var(--c-dim);grid-column:1/-1;">Nothing here yet. Everything you create, blend or edit is kept on this device.</p>';
                 return;
             }
-            c.innerHTML = this.history.map((h, i) => `
-                <button class="card overflow-hidden text-left" data-restore="${i}" aria-label="Restore ${this.esc(h.prompt.slice(0, 30))}">
-                    <img src="${h.thumb}" class="w-full h-24 object-cover" alt="" loading="lazy" decoding="async">
-                    <div class="p-2">
-                        <p class="text-[10px] line-clamp-2 leading-snug" style="color:var(--c-dim);">${this.esc(h.prompt.slice(0, 80))}</p>
-                    </div>
-                </button>`).join('');
+            c.innerHTML = this.history.map((h, i) =>
+                `<button class="hist-item" data-view="${i}" aria-label="Open ${this.esc((h.prompt || 'image').slice(0, 40))}"><img src="${h.thumb}" alt="" loading="lazy" decoding="async">${h.op ? '<span>' + this.esc(h.op) + '</span>' : ''}</button>`).join('');
         }
 
-        async restoreFromHistory(idx) {
-            const h = this.history[idx];
-            if (!h) return;
+        async openViewer(idx) {
+            const entry = this.history[idx];
+            if (!entry) return;
             try {
-                const image = await this.getHistoryImage(h.ts);
-                if (!image) throw new Error('missing');
-                this.useAsEditInput(image);
-                this.$('editPrompt').value = h.prompt;
-                this.updateCharCount('edit');
-                this.hide('historyModal');
+                const b64 = await this.getHistoryImage(entry.ts);
+                if (!b64) throw new Error('missing');
+                // Loaded before any tap on Save, so the share sheet opens inside the gesture.
+                this.viewer = { entry, b64 };
+                this.$('viewerImg').src = this.b64ToDataUrl(b64);
+                this.$('viewerPrompt').textContent = entry.prompt || '';
+                const meta = [this.modelNameById(entry.model), new Date(entry.ts).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }), entry.secs ? '⏱ ' + Timing.fmt(entry.secs) : null];
+                this.$('viewerMeta').innerHTML = meta.filter(Boolean).map(p => '<span class="chip-mono">' + this.esc(p) + '</span>').join('');
+                this.openSheet('viewerSheet');
             } catch {
-                this.setStatus('That history item is no longer available');
+                this.toast('That history item is no longer available.', 'warn');
             }
+        }
+
+        async deleteViewerItem() {
+            const v = this.viewer;
+            if (!v) return;
+            const ts = v.entry.ts;
+            this.history = this.history.filter(h => h.ts !== ts);
+            if (this._memImages) this._memImages.delete(ts);
+            else try { await this.idbRun(['meta', 'images'], 'readwrite', tx => { tx.objectStore('meta').delete(ts); tx.objectStore('images').delete(ts); }); } catch {}
+            this.renderHistory();
+            this.closeSheet('viewerSheet');
+            this.toast('Deleted from this device.', '', 2500);
         }
 
         async clearHistory() {
+            if (!this.history.length) return;
+            if (!confirm('Delete all ' + this.history.length + ' images from this device?')) return;
             this.history = [];
             if (this._memImages) this._memImages.clear();
             else try { await this.idbRun(['meta', 'images'], 'readwrite', tx => { tx.objectStore('meta').clear(); tx.objectStore('images').clear(); }); } catch {}
             this.renderHistory();
-            this.setStatus('History cleared');
+            this.toast('History cleared.', '', 2500);
         }
 
         // ==================== EVENTS ====================
         setupEventListeners() {
             const on = (id, ev, fn) => this.$(id).addEventListener(ev, fn);
             // Create
-            on('createGenerateBtn', 'click', () => this.generateImage());
+            on('createGenerateBtn', 'click', () => this.job ? this.openJobSheet() : this.generateImage());
             on('createModelPill', 'click', () => this.openModelPicker('create'));
             on('createOptimizeBtn', 'click', () => this.optimizePrompt('create'));
             on('createPrompt', 'input', () => this.updateCharCount('create'));
-            on('createDownloadBtn', 'click', () => this.downloadResult('create'));
-            on('createUseEditBtn', 'click', () => this.useAsEditInput(this._createResultB64));
-            on('createIterateBtn', 'click', () => this.iterateOnTab('create'));
             // Combine
-            on('combineAddBtn', 'click', () => this.$('combineFileInput').click());
             on('combineFileInput', 'change', e => { this.handleCombineUpload(Array.from(e.target.files || [])); e.target.value = ''; });
-            on('combineThumbs', 'click', e => { const b = e.target.closest('[data-remove]'); if (b) this.removeMultiImage(parseInt(b.dataset.remove, 10)); });
-            on('combineBlendBtn', 'click', () => this.combineImages());
+            on('combineSlots', 'click', e => {
+                const rm = e.target.closest('[data-remove]');
+                if (rm) { this.removeMultiImage(parseInt(rm.dataset.remove, 10)); return; }
+                if (e.target.closest('[data-add]')) this.$('combineFileInput').click();
+            });
+            on('combineBlendBtn', 'click', () => this.job ? this.openJobSheet() : this.combineImages());
             on('combineModelPill', 'click', () => this.openModelPicker('combine'));
             on('combineOptimizeBtn', 'click', () => this.optimizePrompt('combine'));
             on('combinePrompt', 'input', () => this.updateCharCount('combine'));
-            on('combineDownloadBtn', 'click', () => this.downloadResult('combine'));
-            on('combineUseEditBtn', 'click', () => this.useAsEditInput(this._combineResultB64));
             // Edit
             on('editFileInput', 'change', e => { this.handleEditUpload(e.target.files && e.target.files[0]); e.target.value = ''; });
             on('editDropZone', 'click', () => this.$('editFileInput').click());
+            on('editDropZone', 'keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.$('editFileInput').click(); } });
             on('editChangeBtn', 'click', () => this.$('editFileInput').click());
             on('editModelPill', 'click', () => this.openModelPicker('edit'));
             on('editOptimizeBtn', 'click', () => this.optimizePrompt('edit'));
             on('editPrompt', 'input', () => this.updateCharCount('edit'));
-            on('editApplyBtn', 'click', () => this.applyEdit());
+            on('editApplyBtn', 'click', () => this.job ? this.openJobSheet() : this.applyEdit());
             on('editMaskBtn', 'click', () => this.toggleMask());
             on('editMaskBrush', 'click', () => this.setMaskTool('brush'));
             on('editMaskEraser', 'click', () => this.setMaskTool('eraser'));
             on('editMaskClear', 'click', () => this.clearMask());
             on('editMaskSize', 'input', e => { this.mask.size = parseInt(e.target.value, 10) || 24; });
-            on('editDownloadBtn', 'click', () => this.downloadResult('edit'));
-            on('editUpscaleBtn', 'click', () => this.runImageTool('upscale', 'editUpscaleBtn', 'Upscale', { scale: 2, enhance: true }));
-            on('editBgRemoveBtn', 'click', () => this.runImageTool('background-remove', 'editBgRemoveBtn', 'Remove background'));
-            on('editIterateBtn', 'click', () => this.iterateOnTab('edit'));
-            // Drag & drop + paste on Edit tab
             const dz = this.$('editDropZone');
             ['dragover','dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('dragover'); }));
             ['dragleave','drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('dragover'); }));
@@ -1621,41 +2462,61 @@
                 if (file) this.handleEditUpload(file);
             });
             document.addEventListener('paste', e => {
-                if (this.selectedTab !== 'edit') return;
                 const item = e.clipboardData && e.clipboardData.items && Array.from(e.clipboardData.items).find(i => i.type.startsWith('image/'));
                 const file = item && item.getAsFile();
-                if (file) this.handleEditUpload(file);
+                if (!file) return;
+                if (this.selectedTab === 'edit') this.handleEditUpload(file);
+                else if (this.selectedTab === 'combine') this.handleCombineUpload([file]);
             });
-            // Mercury sheet
+            // Result actions (Save / Share / Edit / ...) everywhere, one delegated listener
+            document.addEventListener('click', e => {
+                const b = e.target.closest('[data-act]');
+                if (b && !b.disabled) this.onAct(b.dataset.act, b.dataset.src);
+            });
+            // Prompt helpers
+            document.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => {
+                const id = b.dataset.clear, ta = this.$(id);
+                ta.value = ''; ta.focus();
+                this.updateCharCount(id.replace('Prompt', ''));
+                if (ta._grow) ta._grow();
+            }));
+            ['create', 'combine', 'edit'].forEach(tab => this.$(tab + 'Prompt').addEventListener('keydown', e => {
+                if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); this.$(tab === 'create' ? 'createGenerateBtn' : tab === 'combine' ? 'combineBlendBtn' : 'editApplyBtn').click(); }
+            }));
+            // Mercury
             on('mercuryUseBtn', 'click', () => this.applyMercuryChoice(true));
             on('mercuryKeepBtn', 'click', () => this.applyMercuryChoice(false));
-            // Model modal (one delegated listener instead of one per card)
+            // Model picker
             on('modelList', 'click', e => { const card = e.target.closest('.model-card:not([disabled])'); if (card) this.selectModel(card.dataset.modelId); });
-            on('closeModelModal', 'click', () => this.closeModelModal());
-            on('modelModalBackdrop', 'click', () => this.closeModelModal());
-            on('modelFilter', 'input', e => {
-                const q = e.target.value.toLowerCase();
-                this.$('modelList').querySelectorAll('.model-card').forEach(card => {
-                    card.style.display = card.textContent.toLowerCase().includes(q) ? '' : 'none';
-                });
-            });
-            // History + settings + error modal
-            on('settingsMenuBtn', 'click', e => { e.stopPropagation(); this.$('settingsMenu').classList.toggle('hidden'); });
-            document.addEventListener('click', () => this.$('settingsMenu').classList.add('hidden'));
-            on('menuHistoryBtn', 'click', () => { this.$('settingsMenu').classList.add('hidden'); this.show('historyModal'); });
-            on('historyModalItems', 'click', e => { const b = e.target.closest('[data-restore]'); if (b) this.restoreFromHistory(parseInt(b.dataset.restore, 10)); });
+            on('modelFilter', 'input', () => this.filterModelList());
+            on('modelSort', 'click', e => { const b = e.target.closest('[data-sort]'); if (b) { this._pickerSort = b.dataset.sort; this.renderModelList(); } });
+            on('speedTabs', 'click', e => { const b = e.target.closest('[data-speed-tab]'); if (b) { this._speedTab = b.dataset.speedTab; this.renderSpeedTable(); } });
+            // History
+            on('historyBtn', 'click', () => this.openSheet('historySheet'));
+            on('historyItems', 'click', e => { const b = e.target.closest('[data-view]'); if (b) this.openViewer(parseInt(b.dataset.view, 10)); });
             on('clearHistoryBtn', 'click', () => this.clearHistory());
-            on('closeHistoryModal', 'click', () => this.hide('historyModal'));
-            on('historyModalBackdrop', 'click', () => this.hide('historyModal'));
-            on('closeError', 'click', () => this.hideErrorModal());
-            // Keyboard: Escape closes overlays
-            document.addEventListener('keydown', e => {
-                if (e.key === 'Escape') {
-                    this.closeModelModal();
-                    this.hide('mercurySheet');
-                    this.hide('historyModal');
-                    this.hideErrorModal();
-                }
+            on('saveTryDownload', 'click', () => { if (this._saveBlob) this.downloadBlob(this._saveBlob.blob, this._saveBlob.name); });
+            // Waiting screen
+            on('jobMinBtn', 'click', () => this.minimizeJob());
+            on('jobMinBtn2', 'click', () => this.minimizeJob());
+            on('jobCancelBtn', 'click', () => this.cancelJob());
+            on('jobPill', 'click', () => this.openJobSheet());
+            on('jobTip', 'click', () => { if (this.job) this.showTip(this.job, 1); });
+            const stage = this.$('jobStage');
+            stage.addEventListener('pointermove', e => {
+                const r = stage.getBoundingClientRect();
+                stage.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+                stage.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+            });
+            stage.addEventListener('pointerdown', e => {
+                const r = stage.getBoundingClientRect();
+                const dot = document.createElement('span');
+                dot.className = 'ripple';
+                dot.style.left = (e.clientX - r.left) + 'px'; dot.style.top = (e.clientY - r.top) + 'px';
+                stage.appendChild(dot);
+                stage.style.setProperty('--mx', ((e.clientX - r.left) / r.width * 100).toFixed(1) + '%');
+                stage.style.setProperty('--my', ((e.clientY - r.top) / r.height * 100).toFixed(1) + '%');
+                setTimeout(() => dot.remove(), 900);
             });
         }
     }
