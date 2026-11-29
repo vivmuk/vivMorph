@@ -15,6 +15,9 @@
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg">
     <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png">
     <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+    <!-- Display font for headings only; loads without blocking first paint -->
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" media="print" onload="this.media='all'">
     <!-- Critical CSS inlined: first paint needs zero network round-trips.
          Mirrors the head of src/styles.css so the splash renders before /styles.css lands. -->
     <style>
@@ -33,7 +36,7 @@
       @keyframes vm-fade{from{opacity:0}to{opacity:1}}
     </style>
     <!-- Precompiled Tailwind + app styles (src/styles.css → npm run build:css) -->
-    <link rel="stylesheet" href="/styles.css?v=5">
+    <link rel="stylesheet" href="/styles.css?v=6">
 </head>
 <body class="font-sans select-none" style="height: 100vh; height: 100dvh;">
     <!-- SPLASH — cold start only. pointer-events:none means it can never block a tap. -->
@@ -108,6 +111,7 @@
         <main id="main" class="app-main flex-1 overflow-y-auto" style="-webkit-overflow-scrolling: touch; overscroll-behavior-y: contain;">
             <!-- ==================== CREATE ==================== -->
             <section id="tab-create" class="tab-content active p-4 max-w-2xl mx-auto w-full">
+                <header class="tab-hero"><h2>Imagine <em>anything</em></h2><p>Describe it, pick a model, and watch it appear.</p></header>
                 <div class="field">
                     <div class="field-head">
                         <h3 class="section-label">Prompt</h3>
@@ -122,10 +126,10 @@
                 <div class="field">
                     <h3 class="section-label mb-2">Model</h3>
                     <button id="createModelPill" class="card model-pill">
-                        <div class="min-w-0">
+                        <div class="flex items-center gap-3 min-w-0"><div class="mp-icon" id="createModelIcon" aria-hidden="true">·</div><div class="min-w-0">
                             <div id="createModelName" class="mp-name truncate">Grok Imagine 2.0</div>
                             <div class="mp-meta"><span id="createModelPrice">$0.07</span><span id="createModelSpeed"></span></div>
-                        </div>
+                        </div></div>
                         <svg width="16" height="16" style="color: var(--c-label);" class="shrink-0"><use href="#i-chev"/></svg>
                     </button>
                 </div>
@@ -182,7 +186,7 @@
                 </div>
 
                 <div id="createResult" class="result hidden">
-                    <div class="card result-media"><img id="createResultImg" class="main" alt="Generated image" decoding="async"></div>
+                    <div class="card result-media"><img id="createResultImg" class="main" alt="Generated image" decoding="async"><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="create" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="create" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
                     <div id="createVariantStrip" class="variant-strip hidden"></div>
                     <div class="result-meta" id="createMeta"></div>
                     <div class="result-actions">
@@ -196,6 +200,7 @@
 
             <!-- ==================== COMBINE ==================== -->
             <section id="tab-combine" class="tab-content p-4 max-w-2xl mx-auto w-full">
+                <header class="tab-hero"><h2>Blend <em>up to three</em> photos</h2><p>Merge people, places and things into one new image.</p></header>
                 <div class="field">
                     <div class="field-head">
                         <h3 class="section-label">Photos <span id="combineCountLabel" style="color: var(--c-dim);">0 / 3</span></h3>
@@ -219,10 +224,10 @@
                 <div class="field">
                     <h3 class="section-label mb-2">Model</h3>
                     <button id="combineModelPill" class="card model-pill">
-                        <div class="min-w-0">
+                        <div class="flex items-center gap-3 min-w-0"><div class="mp-icon" id="combineModelIcon" aria-hidden="true">·</div><div class="min-w-0">
                             <div id="combineModelName" class="mp-name truncate">Grok Imagine 2.0 Edit</div>
                             <div class="mp-meta"><span id="combineModelPrice">$0.07</span><span id="combineModelSpeed"></span></div>
-                        </div>
+                        </div></div>
                         <svg width="16" height="16" style="color: var(--c-label);" class="shrink-0"><use href="#i-chev"/></svg>
                     </button>
                 </div>
@@ -236,7 +241,7 @@
                 </div>
 
                 <div id="combineResult" class="result hidden">
-                    <div class="card result-media"><img id="combineResultImg" class="main" alt="Combined image" decoding="async"></div>
+                    <div class="card result-media"><img id="combineResultImg" class="main" alt="Combined image" decoding="async"><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="combine" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="combine" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
                     <div class="result-meta" id="combineMeta"></div>
                     <div class="result-actions">
                         <button class="act primary" data-act="save" data-src="combine"><svg><use href="#i-save"/></svg>Save</button>
@@ -249,6 +254,7 @@
 
             <!-- ==================== EDIT ==================== -->
             <section id="tab-edit" class="tab-content p-4 max-w-2xl mx-auto w-full">
+                <header class="tab-hero"><h2>Change <em>just what you want</em></h2><p>Paint a mask so everything else stays exactly as it was.</p></header>
                 <div class="field">
                     <h3 class="section-label mb-2">Photo</h3>
                     <div id="editDropZone" class="dropzone w-full p-8 flex flex-col items-center justify-center gap-3 text-center" style="min-height: 180px;" role="button" tabindex="0" aria-label="Choose a photo to edit">
@@ -300,10 +306,10 @@
                 <div class="field">
                     <h3 class="section-label mb-2">Edit model</h3>
                     <button id="editModelPill" class="card model-pill">
-                        <div class="min-w-0">
+                        <div class="flex items-center gap-3 min-w-0"><div class="mp-icon" id="editModelIcon" aria-hidden="true">·</div><div class="min-w-0">
                             <div id="editModelName" class="mp-name truncate">Grok Imagine 2.0 Edit</div>
                             <div class="mp-meta"><span id="editModelPrice">$0.07</span><span id="editModelSpeed"></span></div>
-                        </div>
+                        </div></div>
                         <svg width="16" height="16" style="color: var(--c-label);" class="shrink-0"><use href="#i-chev"/></svg>
                     </button>
                 </div>
@@ -323,7 +329,7 @@
                 </div>
 
                 <div id="editResult" class="result hidden">
-                    <div class="card result-media"><div id="editCompareWrap"></div></div>
+                    <div class="card result-media"><div id="editCompareWrap"></div><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="edit" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="edit" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
                     <p class="hint">Drag across the image to compare before and after.</p>
                     <div class="result-meta" id="editMeta"></div>
                     <div class="result-actions">
@@ -338,6 +344,7 @@
 
             <!-- ==================== GUIDE ==================== -->
             <section id="tab-about" class="tab-content p-4 max-w-2xl mx-auto w-full text-sm" style="color: var(--c-dim);">
+                <header class="tab-hero"><h2>How <em>vivMorph</em> works</h2><p>Model speeds, saving to your phone, and step-by-step walkthroughs.</p></header>
                 <img class="about-hero mb-5" src="/assets/hero.webp" alt="vivMorph" width="2752" height="1536" loading="lazy" decoding="async">
 
                 <div class="mb-6 p-4 card">
@@ -505,7 +512,7 @@
             <div class="sheet-grab"></div>
             <div class="sheet-head"><h2 id="viewerTitle">Image</h2><button class="icon-btn" data-close="viewerSheet" aria-label="Close"><svg width="16" height="16"><use href="#i-x"/></svg></button></div>
             <div class="sheet-body">
-                <img id="viewerImg" class="viewer-img" alt="">
+                <div class="result-media viewer-media"><img id="viewerImg" class="viewer-img" alt=""><div class="img-overlay"><button class="ov-btn share-only" data-act="share" data-src="viewer" aria-label="Share image"><svg><use href="#i-share"/></svg></button><button class="ov-btn primary" data-act="save" data-src="viewer" aria-label="Save image"><svg><use href="#i-save"/></svg><span>Save</span></button></div></div>
                 <p id="viewerPrompt" class="text-[13px] mt-3 leading-relaxed" style="color: var(--c-dim); -webkit-user-select:text; user-select:text;"></p>
                 <div id="viewerMeta" class="result-meta"></div>
                 <div class="result-actions">
@@ -1142,6 +1149,7 @@
                     return;
                 }
                 this.$(tab + 'ModelName').textContent = this.modelName(m, tab);
+                this.paintModelIcon(this.$(tab + 'ModelIcon'), m, tab);
                 this.$(tab + 'ModelPrice').textContent = this.modelPriceLabel(m.model_spec) + ' / image';
             });
             this.updateAspectChips('create', this.createModel);
@@ -1150,6 +1158,17 @@
             this.updateCharLimits();
             this.updateEtas();
             if (this.selectedTab === 'about') this.renderSpeedTable();
+        }
+
+        // A small coloured monogram per model, hue derived from its id.
+        paintModelIcon(el, m, tab) {
+            if (!el) return;
+            const name = this.modelName(m, tab);
+            let h = 0;
+            for (const ch of m.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+            const hue = h % 360;
+            el.textContent = (name.match(/[A-Za-z0-9]/) || ['?'])[0].toUpperCase();
+            el.style.background = 'linear-gradient(135deg, hsl(' + hue + ' 85% 64%), hsl(' + ((hue + 50) % 360) + ' 70% 46%))';
         }
 
         // The model pill and the line under the main button both show how long to expect.

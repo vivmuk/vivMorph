@@ -11,7 +11,7 @@
  * Every cache operation is wrapped so a failure (quota, private mode, a missing
  * file) degrades to plain network behaviour instead of breaking the app.
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE_NAME = 'vivmorph-' + VERSION;            // precached shell
 const RUNTIME_CACHE = 'vivmorph-runtime-' + VERSION; // other same-origin + CDN files
 const RUNTIME_MAX_ENTRIES = 60;

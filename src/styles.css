@@ -790,3 +790,150 @@ body.kb-open main.app-main { padding-bottom: 24px; }
 
 /* Utility "hidden" must beat component display rules declared after Tailwind. */
 .hidden { display: none !important; }
+
+/* ==================== POLISH: ambient light, glass, display type ==================== */
+:root { --f-display: "Space Grotesk", var(--f-sans); --tabbar-h: 76px; }
+
+/* Slow-drifting ambient light behind everything */
+body::before {
+    content: ""; position: fixed; inset: -20vh -20vw; z-index: 0; pointer-events: none;
+    background:
+        radial-gradient(42vmax 42vmax at 6% 0%, rgba(232, 114, 47, 0.17), rgba(232, 114, 47, 0) 62%),
+        radial-gradient(38vmax 38vmax at 100% 38%, rgba(46, 196, 166, 0.11), rgba(46, 196, 166, 0) 60%),
+        radial-gradient(36vmax 36vmax at 28% 100%, rgba(255, 90, 78, 0.08), rgba(255, 90, 78, 0) 60%);
+    animation: vm-drift 26s ease-in-out infinite alternate;
+}
+#app { position: relative; z-index: 1; }
+@keyframes vm-drift { to { transform: translate3d(3vw, 2vh, 0) scale(1.06); } }
+
+.app-header { background: rgba(11, 13, 16, 0.55); border-bottom-color: rgba(255, 255, 255, 0.05); }
+.app-header h1 { font-family: var(--f-display); font-size: 17px; letter-spacing: -0.02em; }
+.app-header img { filter: drop-shadow(0 4px 12px rgba(232, 114, 47, 0.35)); }
+
+/* Tab heroes */
+.tab-hero { margin: 8px 0 22px; }
+.tab-hero h2 {
+    font-family: var(--f-display); font-weight: 700; color: var(--c-text);
+    font-size: clamp(27px, 7.6vw, 36px); line-height: 1.04; letter-spacing: -0.035em;
+}
+.tab-hero h2 em {
+    font-style: normal;
+    background: linear-gradient(115deg, #f6b25e 0%, #e8722f 45%, #2ec4a6 100%);
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+.tab-hero p { margin-top: 8px; font-size: 14px; line-height: 1.45; color: var(--c-dim); max-width: 36ch; }
+
+.section-label { color: #9aa1a9; }
+
+/* Glassy cards */
+.card {
+    background: linear-gradient(180deg, rgba(31, 35, 43, 0.8), rgba(18, 21, 26, 0.8));
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 20px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 34px rgba(0, 0, 0, 0.32);
+}
+.prompt-wrap {
+    background: linear-gradient(180deg, rgba(31, 35, 43, 0.9), rgba(18, 21, 26, 0.9));
+    border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 22px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 14px 34px rgba(0, 0, 0, 0.3);
+}
+.prompt-wrap:focus-within { border-color: rgba(240, 160, 75, 0.6); box-shadow: 0 0 0 4px rgba(232, 114, 47, 0.13), 0 16px 44px rgba(232, 114, 47, 0.12); }
+.prompt-area { font-size: 16.5px; padding: 15px 16px 4px; }
+
+.tag { background: rgba(255, 255, 255, 0.035); border-color: rgba(255, 255, 255, 0.08); }
+.tag.active, .tag.on {
+    background: linear-gradient(135deg, rgba(240, 160, 75, 0.24), rgba(232, 114, 47, 0.1));
+    border-color: rgba(240, 160, 75, 0.62); color: #ffd2a3;
+    box-shadow: 0 6px 16px rgba(232, 114, 47, 0.16);
+}
+.optimize-btn { border-radius: 999px; padding: 5px 12px; }
+
+/* Model pill monogram */
+.model-pill { padding: 12px 14px 12px 12px; min-height: 68px; }
+.model-pill .mp-name { font-family: var(--f-display); font-size: 16px; letter-spacing: -0.01em; }
+.mp-icon {
+    width: 44px; height: 44px; border-radius: 14px; flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--f-display); font-weight: 700; font-size: 19px; color: rgba(11, 13, 16, 0.88);
+    background: linear-gradient(135deg, #f0a04b, #e8722f 55%, #2ec4a6);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+/* Primary button with a slow sheen */
+.glow-btn {
+    font-family: var(--f-display); letter-spacing: -0.01em; border-radius: 18px;
+    background: linear-gradient(120deg, #f7b462 0%, #ef8b3d 42%, #e8722f 70%, #df5e3a 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38), 0 12px 32px rgba(232, 114, 47, 0.36);
+}
+.glow-btn::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -60%; width: 40%; pointer-events: none;
+    background: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0));
+    transform: skewX(-20deg);
+    animation: vm-sheen 5s ease-in-out infinite;
+}
+.glow-btn.busy::after, .glow-btn:disabled::after { display: none; }
+@keyframes vm-sheen { 0%, 62% { left: -60%; } 100% { left: 130%; } }
+.dock::before { background: linear-gradient(to top, rgba(11, 13, 16, 0.96) 0, rgba(11, 13, 16, 0.96) calc(100% - 20px), rgba(11, 13, 16, 0) 100%); }
+.dock .glow-btn { height: 58px; font-size: 17px; }
+
+.dropzone {
+    border: 1.5px dashed rgba(240, 160, 75, 0.4); border-radius: 24px;
+    background: radial-gradient(120% 120% at 50% 0%, rgba(232, 114, 47, 0.12), rgba(20, 23, 28, 0.65) 60%);
+}
+.dz-icon { box-shadow: 0 10px 26px rgba(232, 114, 47, 0.22); }
+.slot { border-radius: 20px; }
+
+/* Results: big image, actions on the image itself */
+.result-media {
+    border-radius: 24px; background: #07080a;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 26px 70px rgba(0, 0, 0, 0.5), 0 0 80px rgba(232, 114, 47, 0.08);
+}
+.result-media img.main { max-height: 72vh; object-fit: contain; }
+.cmp img { max-height: 72vh; object-fit: contain; }
+.img-overlay { position: absolute; right: 12px; bottom: 12px; z-index: 4; display: flex; gap: 8px; }
+.ov-btn {
+    height: 46px; min-width: 46px; padding: 0 16px; border-radius: 999px;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    font-family: var(--f-display); font-size: 15px; font-weight: 700; color: #fff;
+    background: rgba(11, 13, 16, 0.6); border: 1px solid rgba(255, 255, 255, 0.2);
+    -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+    transition: transform 0.12s ease;
+}
+.ov-btn.share-only { padding: 0; }
+.ov-btn svg { width: 20px; height: 20px; }
+.ov-btn.primary { background: linear-gradient(135deg, #f6b25e, #e8722f); color: #0b0d10; border-color: rgba(255, 255, 255, 0.25); }
+.ov-btn:active { transform: scale(0.95); }
+.viewer-media { position: relative; overflow: hidden; }
+.act {
+    background: linear-gradient(180deg, rgba(31, 35, 43, 0.85), rgba(18, 21, 26, 0.85));
+    border-color: rgba(255, 255, 255, 0.07); border-radius: 16px;
+}
+.result-meta .chip-mono { background: rgba(255, 255, 255, 0.05); }
+
+/* Sheets + waiting screen type */
+.sheet { background: linear-gradient(180deg, #1b1f26, #121519); border-color: rgba(255, 255, 255, 0.08); }
+.sheet-head h2, .job-title b, .js-pct, .tab-btn span { font-family: var(--f-display); }
+.model-card { background: rgba(255, 255, 255, 0.03); border-color: rgba(255, 255, 255, 0.07); border-radius: 18px; }
+
+/* Floating glass tab bar on phones */
+@media (max-width: 1023px) {
+    .tab-bar {
+        left: 12px; right: 12px; bottom: calc(8px + var(--safe-b));
+        padding: 6px; border-radius: 26px;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(22, 25, 31, 0.8);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 18px 44px rgba(0, 0, 0, 0.55);
+        -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
+    }
+    .tab-btn { min-height: 54px; border-radius: 20px; letter-spacing: 0.03em; }
+    .tab-btn.active::before {
+        inset: 0; top: 0; left: 0; width: auto; height: auto; margin: 0; border-radius: 20px;
+        background: linear-gradient(180deg, rgba(240, 160, 75, 0.2), rgba(232, 114, 47, 0.07));
+        box-shadow: inset 0 0 0 1px rgba(240, 160, 75, 0.22);
+    }
+    .tab-btn .tab-dot { top: 7px; }
+}
+
+/* Utility "hidden" must beat component display rules declared after Tailwind. */
+.hidden { display: none !important; }
