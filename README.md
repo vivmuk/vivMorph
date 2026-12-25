@@ -23,6 +23,27 @@
 | 📡 **Live model catalog** — models, prices and limits come from the Venice API at runtime, never hardcoded. | 🔍 **Upscale & background removal** — one tap on any result. |
 | 📱 **Mobile-first PWA** — installable, thumb-zone tab bar, safe-area aware, works offline for the shell. | 💾 **On-device history** — every image is kept in IndexedDB on your device; nothing is stored on a server. |
 
+| ⏱️ **Honest waiting screen** — real upload progress, per-model render estimates (GPT Image ≈ 1–2 min, Grok ≈ 10 s) that learn from your own runs, cancel, and "keep browsing". | 📲 **Saves properly on phones** — iPhone gets the share sheet (*Save Image* → Photos), Android gets a real download, in-app browsers get a press-and-hold fallback. |
+
+---
+
+## ⏱️ Timing & the waiting screen
+
+- Every model gets a typical render time from its family (GPT Image ~75 s, Nano Banana Pro ~32 s, Seedream ~22 s, Qwen ~14–20 s, Grok Imagine ~11 s …), scaled by resolution, variant count and web search.
+- After each successful run the real render time is stored on the device (`localStorage` → `vivmorph_timings_v1`, last 8 runs per model). Estimates switch to the median of your own runs, so they reflect your connection and Venice's current load.
+- Requests go through `XMLHttpRequest`, so upload progress is real. The render phase follows the estimate, then each phase (Upload → Render → Download → Finish) is ticked off as it actually happens. Past the estimate the bar slows rather than stalling, and the screen says so.
+- *Keep browsing* shrinks the job to a floating pill; you get a toast with **View** when it's done. The screen is kept awake (Wake Lock) while a job runs.
+- Only fast, clearly transient failures (429/502/503 within 20 s) are retried automatically — a slow failure may already have been billed upstream, so it is never repeated silently.
+
+## 📲 Saving on phones
+
+| Where | What *Save* does |
+|---|---|
+| iPhone / iPad (Safari or home-screen app) | Opens the share sheet with just the image file → **Save Image** puts it in Photos. |
+| Android (Chrome, home-screen app) | Downloads the PNG; it appears in Files and the gallery. A separate **Share** button opens the share sheet. |
+| Instagram / Facebook / TikTok / other in-app browsers | They block downloads, so the share sheet is tried, then a sheet shows the image to press-and-hold. |
+| Desktop | Normal file download. |
+
 ---
 
 ## 🧭 How to use
@@ -30,7 +51,7 @@
 ### Create
 1. Open the **Create** tab and describe the image you want.
 2. Pick an aspect ratio and a model (the price is shown in the picker).
-3. Tap **Generate**. Download it, iterate on it, or send it to Edit.
+3. Tap **Generate**. Save it, share it, run it again, or send it to Edit.
 
 ### Combine
 1. Open **Combine** and add 1–3 images (up to 25 MB each, HEIC supported).
@@ -43,7 +64,7 @@ The mask is how you tell vivMorph *exactly* which part of a photo to change.
 2. **Turn on the mask** — tap **Paint mask** under the photo. The brush tools appear.
 3. **Paint the area** — brush over the part you want changed. Use **Eraser** to pull back, **Clear** to start over, and the **Size** slider to change brush width.
 4. **Describe the change** — type what the painted area should become (e.g. *"a red vintage bicycle"*), choose an edit model, and tap **Apply Edit**.
-5. **Compare** — press and hold the result to see the original, then **Download**, **Upscale 2x**, **Remove BG** or **Iterate**.
+5. **Compare** — drag across the result to compare with the original, then **Save**, **Upscale**, **Cut out** or **Keep editing**.
 
 > **How masking works:** Venice's `/image/edit` endpoint has no mask input. When a mask is painted, the whole photo is sent at its original framing, and the result is blended back on the client through a feathered copy of your mask — so only the painted area changes.
 
@@ -72,6 +93,7 @@ Browser (PWA)                         Netlify                         Venice AI
 | `assets/` | Logo, app icons and README hero. |
 | `netlify/functions/` | Serverless proxies to the Venice API (below). |
 | `netlify.toml` | Publish dir `.`, no build command, SPA redirect, security headers. |
+| `server.js` | Standalone Node server (Railway): serves the static files and mounts every Netlify function at the same path by calling its handler, so both hosts behave identically. |
 
 **Netlify functions** (each called as `/.netlify/functions/<name>`):
 
