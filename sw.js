@@ -3,15 +3,16 @@
  * Strategy
  *   - Venice proxies (/.netlify/functions/*, /api/*) and every non-GET request:
  *     never intercepted, never cached. They always hit the network.
- *   - Navigations: stale-while-revalidate against the cached shell (/index.html),
- *     with an inline offline page if nothing is cached yet.
+ *   - Navigations: network first, so a new release shows on the next open. If the
+ *     network takes over 2.5s (or is down), the cached shell (/index.html) is used,
+ *     then an inline offline page if nothing is cached yet.
  *   - Same-origin static files (CSS, JS, manifest, icons, logo): stale-while-revalidate.
  *   - A small allow-list of third-party CDNs (fonts, heic2any): cache-first.
  *
  * Every cache operation is wrapped so a failure (quota, private mode, a missing
  * file) degrades to plain network behaviour instead of breaking the app.
  */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const CACHE_NAME = 'vivmorph-' + VERSION;            // precached shell
 const RUNTIME_CACHE = 'vivmorph-runtime-' + VERSION; // other same-origin + CDN files
 const RUNTIME_MAX_ENTRIES = 60;
@@ -20,7 +21,6 @@ const SHELL_URL = '/index.html';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
-  '/styles.css',
   '/manifest.json',
   '/assets/logo.svg',
   '/assets/logo.webp',
@@ -39,11 +39,11 @@ const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.ne
 const OFFLINE_HTML =
   '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
   '<meta name="viewport" content="width=device-width,initial-scale=1">' +
-  '<meta name="theme-color" content="#0b0d10"><title>vivMorph \u2014 offline</title>' +
+  '<meta name="theme-color" content="#0c1f1d"><title>vivMorph \u2014 offline</title>' +
   '<style>html,body{height:100%;margin:0}body{display:flex;align-items:center;' +
-  'justify-content:center;background:#0b0d10;color:#f2f0ec;font:16px/1.5 -apple-system,' +
+  'justify-content:center;background:#0c1f1d;color:#edf6f3;font:16px/1.5 -apple-system,' +
   'BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;text-align:center;padding:24px}' +
-  'p{color:#8b9199;margin:.5em 0 1.5em}button{background:#e8722f;color:#0b0d10;border:0;' +
+  'p{color:#a5c2bb;margin:.5em 0 1.5em}button{background:#ff7a3d;color:#210d02;border:0;' +
   'border-radius:12px;padding:12px 22px;font-weight:600;font-size:15px;cursor:pointer}</style>' +
   '</head><body><main><h1>You\u2019re offline</h1>' +
   '<p>vivMorph needs a connection to reach the image models.<br>' +
@@ -154,8 +154,8 @@ self.addEventListener('message', (event) => {
 
 // ---------------------------------------------------------------- strategies
 
-// Navigations: the app is a single document, so every navigation is served the
-// cached shell instantly and the shell is refreshed in the background.
+// Navigations: the app is one self-contained document. Prefer the live copy, but
+// never make someone on a slow connection wait for it when a cached one exists.
 async function handleNavigation(event) {
   const { request } = event;
   const network = (async () => {
@@ -171,8 +171,10 @@ async function handleNavigation(event) {
 
   const cached = (await safeMatch(SHELL_URL)) || (await safeMatch('/'));
   if (cached) {
-    event.waitUntil(network); // revalidate in the background
-    return cached;
+    event.waitUntil(network); // a late response still refreshes the cache
+    const slow = new Promise((resolve) => setTimeout(resolve, 2500));
+    const live = await Promise.race([network, slow]);
+    return live && live.ok ? live : cached;
   }
   return (await network) || offlineResponse();
 }
