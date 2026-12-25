@@ -27,12 +27,19 @@
 
 ---
 
+## 📱 Layout
+
+- The app is a four-row grid (header, screen, progress row, tab bar) exactly as tall as the visible browser area (`visualViewport`). Nothing is pinned over content, so browser toolbars (Edge, Chrome, Safari) and the keyboard can't push a button on top of the form.
+- The picture gets all the spare room. Settings are chips that open bottom sheets; sheets close with the back gesture or by dragging down.
+- An open Android keyboard makes the viewport wider than it is tall. Sideways-phone styles therefore need `min-width: 600px`, not just `orientation: landscape`.
+- Light and dark follow the phone; the Guide has an override.
+
 ## ⏱️ Timing & the waiting screen
 
 - Every model gets a typical render time from its family (GPT Image ~75 s, Nano Banana Pro ~32 s, Seedream ~22 s, Qwen ~14–20 s, Grok Imagine ~11 s …), scaled by resolution, variant count and web search.
 - After each successful run the real render time is stored on the device (`localStorage` → `vivmorph_timings_v1`, last 8 runs per model). Estimates switch to the median of your own runs, so they reflect your connection and Venice's current load.
 - Requests go through `XMLHttpRequest`, so upload progress is real. The render phase follows the estimate, then each phase (Upload → Render → Download → Finish) is ticked off as it actually happens. Past the estimate the bar slows rather than stalling, and the screen says so.
-- *Keep browsing* shrinks the job to a floating pill; you get a toast with **View** when it's done. The screen is kept awake (Wake Lock) while a job runs.
+- Other tabs stay usable: a progress row appears above the tab bar, and you get a toast with **View** when it's done. The screen is kept awake (Wake Lock) while a job runs.
 - Only fast, clearly transient failures (429/502/503 within 20 s) are retried automatically — a slow failure may already have been billed upstream, so it is never repeated silently.
 
 ## 📲 Saving on phones
@@ -55,15 +62,15 @@
 
 ### Combine
 1. Open **Combine** and add 1–3 images (up to 25 MB each, HEIC supported).
-2. Describe how they should blend, pick a combine-capable model, and tap **Blend**.
+2. Describe how they should blend, pick a combine-capable model, and tap **Combine**.
 
 ### Edit with a mask — step by step
 The mask is how you tell vivMorph *exactly* which part of a photo to change.
 
 1. **Open Edit** — tap the **Edit** tab and drop, paste or tap to upload a photo.
-2. **Turn on the mask** — tap **Paint mask** under the photo. The brush tools appear.
-3. **Paint the area** — brush over the part you want changed. Use **Eraser** to pull back, **Clear** to start over, and the **Size** slider to change brush width.
-4. **Describe the change** — type what the painted area should become (e.g. *"a red vintage bicycle"*), choose an edit model, and tap **Apply Edit**.
+2. **Turn on the mask** — tap **Paint area** under the photo. The brush tools appear.
+3. **Paint the area** — brush over the part you want changed. Use **Erase** to pull back, the undo button to drop the last stroke, and the slider to change brush width.
+4. **Describe the change** — type what the painted area should become (e.g. *"a red vintage bicycle"*), choose an edit model, and tap **Apply**.
 5. **Compare** — drag across the result to compare with the original, then **Save**, **Upscale**, **Cut out** or **Keep editing**.
 
 > **How masking works:** Venice's `/image/edit` endpoint has no mask input. When a mask is painted, the whole photo is sent at its original framing, and the result is blended back on the client through a feathered copy of your mask — so only the painted area changes.
@@ -78,7 +85,7 @@ vivMorph is **intentionally buildless**: a static front-end that deploys as-is, 
 Browser (PWA)                         Netlify                         Venice AI
 ┌───────────────────────┐   POST    ┌──────────────────────────┐     ┌──────────────┐
 │ index.html (the app)  │ ────────▶ │ /.netlify/functions/*    │ ──▶ │ api.venice.ai│
-│ styles.css            │           │ adds VENICE_AI_API_KEY   │     │   /api/v1/*  │
+│                       │           │ adds VENICE_AI_API_KEY   │     │   /api/v1/*  │
 │ sw.js · manifest.json │ ◀──────── │ server-side              │ ◀── │              │
 │ IndexedDB (history)   │           └──────────────────────────┘     └──────────────┘
 └───────────────────────┘
@@ -86,9 +93,8 @@ Browser (PWA)                         Netlify                         Venice AI
 
 | Path | Role |
 |---|---|
-| `index.html` | The entire app: four-tab UI (Create / Combine / Edit / About), model pickers, Mercury optimizer, mask painting, compare, history. |
-| `styles.css` | Precompiled Tailwind output, served as a plain static file. `src/styles.css` is its source. |
-| `sw.js` | Service worker: stale-while-revalidate app shell, offline fallback, never caches API calls. |
+| `index.html` | The entire app in one file: markup, hand-written CSS and JS. Four tabs (Create / Combine / Edit / Gallery) plus a Guide sheet. One file means a cached copy can never pair old styles with new markup. |
+| `sw.js` | Service worker: network-first page, cached shell, offline fallback, never caches API calls. |
 | `manifest.json` | PWA install manifest (icons in `assets/`). |
 | `assets/` | Logo, app icons and README hero. |
 | `netlify/functions/` | Serverless proxies to the Venice API (below). |
@@ -108,7 +114,7 @@ Browser (PWA)                         Netlify                         Venice AI
 | `background-remove.js` | `POST /image/background-remove` | Remove BG |
 
 ### Offline & caching
-- The service worker precaches the shell (`index.html`, `styles.css`, `manifest.json`, logo and icons) and serves it **stale-while-revalidate** — instant loads, refreshed in the background.
+- The service worker precaches the shell (`index.html`, `manifest.json`, logo and icons). The page itself is **network first** with a 2.5 s limit, so a release shows on the next open and a slow connection falls back to the cached copy. Icons are stale-while-revalidate.
 - Requests to `/.netlify/functions/*` and `/api/*` are **never cached** and always hit the network.
 - With no connection, navigations fall back to the cached shell (or a small offline page on first visit).
 
@@ -143,11 +149,7 @@ npx netlify-cli dev
 
 - **UI-only tweaks:** any static file server works (e.g. `python3 -m http.server`), but the Venice calls will fail without the functions.
 - **Service worker:** it only registers over `https:` — on `localhost` it stays off, so you always see fresh files while developing.
-- **Styles:** Tailwind is precompiled. If you change classes or `src/styles.css`, regenerate `styles.css` and commit it:
-  ```bash
-  npm install
-  npm run build:css
-  ```
+- **Styles:** plain CSS in the `<style>` block of `index.html`. There is nothing to compile.
 
 ---
 
