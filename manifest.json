@@ -12,8 +12,8 @@
     "standalone",
     "minimal-ui"
   ],
-  "background_color": "#0b0d10",
-  "theme_color": "#e8722f",
+  "background_color": "#0c1f1d",
+  "theme_color": "#0c1f1d",
   "orientation": "any",
   "icons": [
     {

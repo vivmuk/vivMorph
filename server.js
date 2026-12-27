@@ -41,7 +41,7 @@ const MIME_TYPES = {
 
 // Only these top-level entries are ever served as static files. Everything else
 // (server.js, package.json, node_modules, .env, netlify/, docs/) stays private.
-const PUBLIC_FILES = new Set(['index.html', 'styles.css', 'sw.js', 'manifest.json', 'demo.html']);
+const PUBLIC_FILES = new Set(['index.html', 'sw.js', 'manifest.json', 'demo.html']);
 const PUBLIC_DIRS = new Set(['assets']);
 
 const SECURITY_HEADERS = {
@@ -109,7 +109,7 @@ function sendFile(res, fullPath, status = 200) {
     const base = path.basename(fullPath);
     // The shell and the worker must revalidate so a deploy reaches phones quickly;
     // icons and images can be cached for a day.
-    const cache = (ext === '.html' || base === 'sw.js' || base === 'manifest.json' || base === 'styles.css')
+    const cache = (ext === '.html' || base === 'sw.js' || base === 'manifest.json')
       ? 'no-cache'
       : 'public, max-age=86400';
     res.writeHead(status, {
