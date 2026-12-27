@@ -29,7 +29,8 @@
 
 ## 📱 Layout
 
-- The app is a four-row grid (header, screen, progress row, tab bar) exactly as tall as the visible browser area (`visualViewport`). Nothing is pinned over content, so browser toolbars (Edge, Chrome, Safari) and the keyboard can't push a button on top of the form.
+- The app is a four-row grid (header, tabs, progress row, screen) exactly as tall as the visible browser area (`visualViewport`). Nothing is pinned over content, so browser toolbars (Edge, Chrome, Safari) and the keyboard can't push a button on top of the form.
+- Tabs sit at the top and stay there while you type. Edge on Android can draw its toolbar over the bottom of the page, so outside a home-screen install the last 56 px are left empty there.
 - The picture gets all the spare room. Settings are chips that open bottom sheets; sheets close with the back gesture or by dragging down.
 - An open Android keyboard makes the viewport wider than it is tall. Sideways-phone styles therefore need `min-width: 600px`, not just `orientation: landscape`.
 - Light and dark follow the phone; the Guide has an override.
@@ -39,7 +40,7 @@
 - Every model gets a typical render time from its family (GPT Image ~75 s, Nano Banana Pro ~32 s, Seedream ~22 s, Qwen ~14–20 s, Grok Imagine ~11 s …), scaled by resolution, variant count and web search.
 - After each successful run the real render time is stored on the device (`localStorage` → `vivmorph_timings_v1`, last 8 runs per model). Estimates switch to the median of your own runs, so they reflect your connection and Venice's current load.
 - Requests go through `XMLHttpRequest`, so upload progress is real. The render phase follows the estimate, then each phase (Upload → Render → Download → Finish) is ticked off as it actually happens. Past the estimate the bar slows rather than stalling, and the screen says so.
-- Other tabs stay usable: a progress row appears above the tab bar, and you get a toast with **View** when it's done. The screen is kept awake (Wake Lock) while a job runs.
+- Other tabs stay usable: a progress row appears under the tabs, and you get a toast with **View** when it's done. The screen is kept awake (Wake Lock) while a job runs.
 - Only fast, clearly transient failures (429/502/503 within 20 s) are retried automatically — a slow failure may already have been billed upstream, so it is never repeated silently.
 
 ## 📲 Saving on phones
